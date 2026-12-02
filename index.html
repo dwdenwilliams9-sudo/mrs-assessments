@@ -251,10 +251,11 @@ function header(badge,sub,who){
  const b=badge==="SFR"?"SFR":"MRS";
  const wm=b==="SFR"?`<span class="a">Surface Fire Responder</span><span class="c">Mines Rescue Surface Fire Responder (Pty) Ltd${sub?" · "+esc(sub):""}</span>`
   :`<span class="a">Mines Rescue Services</span><span class="b">South Africa</span>${sub?`<span class="c">${esc(sub)}</span>`:""}`;
- $("#top").innerHTML=`<img src="${IMG[b]}" alt="${b==="SFR"?"Surface Fire Responder badge":"Mines Rescue Services badge"}"><div class="wm">${wm}</div>${who?`<div class="who"><span class="nm">${who}</span><button class="sm noprint" id="lo">Log out</button></div>`:""}`;
+ $("#top").innerHTML=`<img src="${IMG[b]}" alt="${b==="SFR"?"Surface Fire Responder badge":"Mines Rescue Services badge"}"><div class="wm">${wm}</div>${who?`<div class="who"><span class="nm">${who}</span>${V.assessor?'<button class="sm noprint" id="pf">My profile</button>':""}<button class="sm noprint" id="lo">Log out</button></div>`:""}`;
+ const pf=$("#pf");if(pf)pf.onclick=()=>go("aProfile",{assessor:true,back:V.view==="aProfile"?"aDash":V.view,sid:V.sid,dl:V.dl});
  const lo=$("#lo");if(lo)lo.onclick=async()=>{if(V.view==="dTest")await flush();if(V.assessor){TOKEN=null;ME=null;ss("tok",null);ss("me",null)}D=null;go("home")};
 }
-function render(){if(!API&&V.view!=="home")return notReady();({home,dLogin,dReg,dIntro,dTest,dDone,aLogin,aDash,aNew,aSess,aSlips,aRes,aCourses}[V.view]||home)()}
+function render(){if(!API&&V.view!=="home")return notReady();({home,dLogin,dReg,dIntro,dTest,dDone,aLogin,aProfile,aDash,aNew,aSess,aSlips,aRes,aCourses}[V.view]||home)()}
 const loading=t=>{$("#app").innerHTML=`<div class="card narrow empty"><p class="hint">${esc(t||"Loading…")}</p></div>`};
 const fail=e=>{if(e.message!=="AUTH")$("#app").innerHTML=`<div class="card narrow"><h2>Something went wrong</h2><p>${esc(e.message)}</p><button class="pri" id="rt">Try again</button> <button id="hm">Home</button></div>`,$("#rt")&&($("#rt").onclick=render),$("#hm")&&($("#hm").onclick=()=>go("home"))};
 function ask(msg,yes,label){$("#ovl").innerHTML=`<div class="ov"><div class="sheet" role="dialog" aria-modal="true" style="max-width:560px"><div class="bd" style="padding-top:22px"><p style="font-size:18px">${esc(msg)}</p><div class="row"><button class="pri" id="y">${esc(label||"Yes")}</button><button id="n">Cancel</button></div></div></div></div>`;$("#n").onclick=()=>$("#ovl").innerHTML="";$("#y").onclick=()=>{$("#ovl").innerHTML="";yes()}}
@@ -426,6 +427,28 @@ async function aLogin(){
    else{if(mode==="setup"){if(p.length<6)throw new Error("Use at least 6 characters.");if(p!==$("#p2").value)throw new Error("The passwords do not match.")}r=await call("aSetup",$("#nm").value,em,p)}
    ls("aemail",em);startSession(r)}catch(e){$("#e").textContent=e.message}};
 }
+function aProfile(){
+ header("MRS","My profile",AW());
+ $("#app").innerHTML=`<div class="narrow" style="max-width:640px"><div class="row between" style="margin-bottom:12px"><h1 style="margin:0">My profile</h1><button id="bk">← Back</button></div>
+ <div class="card"><h3>Name and email address</h3><p class="hint">Password reset codes are sent to this email address. Changing it needs your current password.</p>
+ <form id="fp" novalidate><label class="f" for="pn">Name</label><input type="text" id="pn" autocomplete="name" value="${esc(ME&&ME.name)}">
+ <label class="f" for="pe">Email address</label><input type="email" id="pe" autocomplete="username" value="${esc(ME&&ME.email)}">
+ <div id="pcw" style="display:none"><label class="f" for="pc">Current password</label><input type="password" id="pc" autocomplete="current-password"></div>
+ <p class="err" id="e1" role="alert"></p><button class="pri">Save profile</button></form></div>
+ <div class="card"><h3>Change password</h3><form id="fw" novalidate><label class="f" for="w0">Current password</label><input type="password" id="w0" autocomplete="current-password">
+ <div class="grid2"><div><label class="f" for="w1">New password</label><input type="password" id="w1" autocomplete="new-password"></div><div><label class="f" for="w2">Repeat new password</label><input type="password" id="w2" autocomplete="new-password"></div></div>
+ <p class="hint">At least 6 characters. Forgotten your current password? Log out and use <b>Forgot password?</b> on the login screen.</p>
+ <p class="err" id="e2" role="alert"></p><button class="pri">Change password</button></form></div>
+ <p class="hint">Role: <b>${ME&&ME.admin?"Administrator":"Assessor"}</b></p></div>`;
+ $("#bk").onclick=()=>go(V.back||"aDash",{assessor:true,sid:V.sid,dl:V.dl});
+ const emChanged=()=>$("#pe").value.trim().toLowerCase()!==(ME&&ME.email||"");
+ $("#pe").oninput=()=>{$("#pcw").style.display=emChanged()?"block":"none"};
+ $("#fp").onsubmit=async ev=>{ev.preventDefault();$("#e1").textContent="";
+  try{const r=await call("aUpdateProfile",TOKEN,$("#pn").value,$("#pe").value,$("#pc").value);ME=Object.assign(ME||{},r);ss("me",JSON.stringify(ME));ls("aemail",r.email);toast("Profile saved");aProfile()}catch(e){$("#e1").textContent=e.message}};
+ $("#fw").onsubmit=async ev=>{ev.preventDefault();$("#e2").textContent="";const n=$("#w1").value;
+  if(n.length<6){$("#e2").textContent="Use at least 6 characters.";return}if(n!==$("#w2").value){$("#e2").textContent="The new passwords do not match.";return}
+  try{await call("aChangePassword",TOKEN,$("#w0").value,n);$("#w0").value=$("#w1").value=$("#w2").value="";toast("Password changed")}catch(e){$("#e2").textContent=e.message}};
+}
 function aForgot(prefill){
  header("MRS","Reset password");
  $("#app").innerHTML=`<div class="card narrow" style="max-width:500px"><h2>Reset your password</h2><p class="hint">Enter the email address of your assessor account. We'll email you a 6-digit code.</p>
@@ -539,7 +562,7 @@ async function aCourses(){
  <div class="row"><label class="btn" for="fi" style="cursor:pointer">Choose course file or pack…<input type="file" id="fi" accept=".json,application/json" style="display:none"></label><button id="tp">Copy course template</button></div><p class="err" id="e" role="alert"></p></div>
  <div class="card"><h3>Assessors</h3><p class="hint">Each assessor logs in with their own email address and can reset a forgotten password by email.${ME&&ME.admin?" New assessors receive an email with a code to set their own password.":""}</p><div id="asl"><p class="hint">Loading…</p></div>
  ${ME&&ME.admin?`<form id="aa" class="grid2" novalidate style="margin-top:10px"><div><label class="f" for="an">Name</label><input type="text" id="an"></div><div><label class="f" for="ae">Email address</label><input type="email" id="ae"></div><div><label class="check" for="aad" style="margin-top:14px"><input type="checkbox" id="aad"><span>Administrator (can add and remove assessors)</span></label></div><div style="align-self:end"><button class="pri">Add assessor and send email</button></div></form><p class="err" id="ea" role="alert"></p>`:""}</div>
- <div class="card"><h3>Change my password</h3><form id="pw" class="row"><input type="password" id="np" placeholder="New password (6+ characters)" style="max-width:340px" autocomplete="new-password"><button>Change password</button></form></div>`;
+ <div class="card"><h3>My profile and password</h3><p>Change your name, email address or password under <b>My profile</b> at the top of the screen.</p><button id="gp">Open my profile</button></div>`;
  const loadA=async()=>{try{const L=await call("aAssessors",TOKEN);$("#asl").innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.name)}</b>${x.me?' <span class="hint">(you)</span>':""}</td><td>${esc(x.email)}</td><td>${x.admin?"Administrator":"Assessor"}</td><td>${x.active?'<span class="pill competent">Active</span>':'<span class="pill submitted">Invited</span>'}</td><td>${ME&&ME.admin&&!x.me?`<button class="sm link" data-ra="${esc(x.email)}">Remove</button>`:""}</td></tr>`).join("")}</tbody></table></div>`;
   $$("[data-ra]").forEach(b=>b.onclick=()=>ask(`Remove the assessor ${b.dataset.ra}? They will no longer be able to log in.`,async()=>{try{await call("aRemoveAssessor",TOKEN,b.dataset.ra);loadA()}catch(e){toast(e.message)}},"Remove"))}catch(e){$("#asl").textContent=e.message}};
  loadA();
@@ -552,7 +575,7 @@ async function aCourses(){
   if(r.skipped.length)ask(`${r.skipped.length} course${r.skipped.length>1?"s are":" is"} already loaded: ${r.skipped.join(", ")}. Replace ${r.skipped.length>1?"them":"it"} with the version in this file? Pass marks and times you set are kept. Tests already submitted are marked with the new memo.`,async()=>{try{const r2=await call("aAddCourse",TOKEN,t,true);toast(`Replaced: ${r2.replaced.join(", ")}`);aCourses()}catch(x){toast(x.message)}},"Replace");
   else{toast(msg()||"Nothing to load.");aCourses()}
   if(r.added.length&&r.skipped.length)toast(msg())}catch(x){$("#e").textContent=x.message}finally{e.target.value=""}})};
- $("#pw").onsubmit=async ev=>{ev.preventDefault();try{await call("aChangePassword",TOKEN,$("#np").value);$("#np").value="";toast("Password changed")}catch(e){toast(e.message)}};
+ $("#gp").onclick=()=>go("aProfile",{assessor:true,back:"aCourses"});
 }
 
 /* keep saving when the delegate leaves or the screen changes size */

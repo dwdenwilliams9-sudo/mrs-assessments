@@ -45,7 +45,7 @@ function doGet() { return json({ ok: true, app: APP_TITLE, ready: !!prop('SHEET_
 function doPost(e) {
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const API = { dLogin, dRegister, dStart, dSave, dSubmit, aStatus, aSetup, aLogin, aChangePassword, aRequestReset, aResetPassword, aMe, aAssessors, aAddAssessor, aRemoveAssessor, aInfo, aSessions, aCreateSession, aSession, aMark, aCloseTest, aReset, aAddLogins, aToggleClose, aDeleteSession, aResult, aSaveFeedback, aCourses, aSetPass, aAddCourse, aRemoveCourse, aTemplate };
+    const API = { dLogin, dRegister, dStart, dSave, dSubmit, aStatus, aSetup, aLogin, aChangePassword, aRequestReset, aResetPassword, aMe, aUpdateProfile, aAssessors, aAddAssessor, aRemoveAssessor, aInfo, aSessions, aCreateSession, aSession, aMark, aCloseTest, aReset, aAddLogins, aToggleClose, aDeleteSession, aResult, aSaveFeedback, aCourses, aSetPass, aAddCourse, aRemoveCourse, aTemplate };
     const fn = Object.prototype.hasOwnProperty.call(API, req.fn) ? API[req.fn] : null;
     if (!fn) throw new Error('Unknown request.');
     return json({ ok: true, data: fn.apply(null, Array.isArray(req.args) ? req.args : []) });
@@ -358,9 +358,31 @@ function aLogin(email, pw) {
   if (!a || !a.hash || a.hash !== hashPw(String(pw || ''), email)) { Utilities.sleep(800); throw new Error('Incorrect email address or password.'); }
   return session(email);
 }
-function aChangePassword(token, pw) {
-  const u = auth(token); if (String(pw || '').length < 6) throw new Error('Use at least 6 characters.');
-  return withLock(function () { const a = accounts(); a[u.email].hash = hashPw(pw, u.email); saveAccounts(a); return true; });
+function checkPw(email, pw) { const a = accounts()[email]; if (!a || !a.hash || a.hash !== hashPw(String(pw || ''), email)) { Utilities.sleep(800); throw new Error('Your current password is incorrect.'); } }
+/** Assessors change their own password: the current password is required. */
+function aChangePassword(token, currentPw, newPw) {
+  const u = auth(token);
+  if (String(newPw || '').length < 6) throw new Error('Use at least 6 characters for the new password.');
+  checkPw(u.email, currentPw);
+  return withLock(function () { const a = accounts(); a[u.email].hash = hashPw(newPw, u.email); saveAccounts(a); return true; });
+}
+/** Assessors update their own name and email address. Changing the email needs the current password. */
+function aUpdateProfile(token, name, email, currentPw) {
+  const u = auth(token); name = clean(name, 80); email = normEmail(email);
+  if (!name) throw new Error('Enter your name.');
+  if (!validEmail(email)) throw new Error('Enter a valid email address.');
+  return withLock(function () {
+    const a = accounts();
+    if (email !== u.email) {
+      checkPw(u.email, currentPw);
+      if (a[email]) throw new Error('Another assessor already uses this email address.');
+      a[email] = a[u.email]; delete a[u.email];
+      a[email].hash = hashPw(String(currentPw), email);           // password stays the same
+      CacheService.getScriptCache().put('tok_' + token, email, 21600);
+    }
+    a[email].name = name; saveAccounts(a);
+    return { name: name, email: email, admin: !!a[email].admin };
+  });
 }
 function sendCode(email, name, code, invite) {
   const subject = invite ? 'MRS Assessments – set your assessor password' : 'MRS Assessments – password reset code';

@@ -18,6 +18,8 @@ const HEAD = {
     'Started at', 'Submitted at', 'Auto submitted', 'Section scores', 'Total', 'Out of', 'Percent', 'Result', 'Marked at',
     'Assessor feedback', 'Candidate comments', 'Answers (JSON)', 'Updated']
 };
+/** Optional: the Google Sheet's ID (from its URL). Needed only when this script is NOT opened from the Sheet's Extensions menu. */
+const SHEET_ID_DEFAULT = '';
 const GRACE_MS = 2 * 60 * 1000; // late saves accepted for 2 minutes after time runs out
 
 const EXAMPLE_COURSE = {
@@ -62,7 +64,7 @@ function onOpen() {
 
 /** Run once from the Apps Script editor (Run ▶ setup). Safe to run again. */
 function setup() {
-  const book = SpreadsheetApp.getActiveSpreadsheet();
+  const book = SHEET_ID_DEFAULT ? SpreadsheetApp.openById(SHEET_ID_DEFAULT) : SpreadsheetApp.getActiveSpreadsheet();
   PropertiesService.getScriptProperties().setProperty('SHEET_ID', book.getId());
   Object.keys(HEAD).forEach(function (name) {
     let s = book.getSheetByName(name);
@@ -93,7 +95,7 @@ function menuResetPassword() {
 /* ===================== sheet helpers ===================== */
 function book() {
   const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
-  return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
+  return SpreadsheetApp.openById(id || SHEET_ID_DEFAULT);
 }
 function sh(name) {
   const s = book().getSheetByName(name);

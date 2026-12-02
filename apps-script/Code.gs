@@ -16,7 +16,7 @@ const HEAD = {
   Sessions: ['Session ID', 'Course ID', 'Course', 'Session name', 'Date', 'Venue', 'Assessor', 'Created', 'Closed'],
   Delegates: ['Login', 'PIN', 'Session ID', 'Name', 'Surname', 'Mine', 'Team', 'Cellphone', 'Email', 'POPIA consent at',
     'Started at', 'Submitted at', 'Auto submitted', 'Section scores', 'Total', 'Out of', 'Percent', 'Result', 'Marked at',
-    'Assessor feedback', 'Candidate comments', 'Answers (JSON)', 'Updated']
+    'Assessor feedback', 'Candidate comments', 'Answers (JSON)', 'Updated', 'Assigned name', 'Assigned surname']
 };
 /** Optional: the Google Sheet's ID (from its URL). Needed only when this script is NOT opened from the Sheet's Extensions menu. */
 const SHEET_ID_DEFAULT = '';
@@ -45,7 +45,7 @@ function doGet() { return json({ ok: true, app: APP_TITLE, ready: !!prop('SHEET_
 function doPost(e) {
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const API = { dLogin, dRegister, dStart, dSave, dSubmit, aStatus, aSetup, aLogin, aChangePassword, aRequestReset, aResetPassword, aMe, aUpdateProfile, aAssessors, aAddAssessor, aRemoveAssessor, aInfo, aSessions, aCreateSession, aSession, aMark, aCloseTest, aReset, aAddLogins, aToggleClose, aDeleteSession, aResult, aSaveFeedback, aCourses, aGetCourse, aSaveCourse, aSetPass, aAddCourse, aRemoveCourse, aTemplate };
+    const API = { dLogin, dRegister, dStart, dSave, dSubmit, aStatus, aSetup, aLogin, aChangePassword, aRequestReset, aResetPassword, aMe, aUpdateProfile, aAssessors, aAddAssessor, aRemoveAssessor, aInfo, aSessions, aCreateSession, aSession, aAssignNames, aMark, aCloseTest, aReset, aAddLogins, aToggleClose, aDeleteSession, aResult, aSaveFeedback, aCourses, aGetCourse, aSaveCourse, aSetPass, aAddCourse, aRemoveCourse, aTemplate };
     const fn = Object.prototype.hasOwnProperty.call(API, req.fn) ? API[req.fn] : null;
     if (!fn) throw new Error('Unknown request.');
     return json({ ok: true, data: fn.apply(null, Array.isArray(req.args) ? req.args : []) });
@@ -111,6 +111,17 @@ function findRow(name, key) {
   return null;
 }
 /** write consecutive fields starting at `first` */
+/** Adds any header cells that a newer version of the app introduced (no need to rerun setup). */
+function ensureHeaders(name) {
+  const s = sh(name), h = HEAD[name], cur = s.getRange(1, 1, 1, h.length).getValues()[0];
+  h.forEach(function (k, j) { if (cur[j] !== k) s.getRange(1, j + 1).setValue(k).setFontWeight('bold').setBackground('#c8102e').setFontColor('#ffffff'); });
+}
+function splitName(t) {
+  t = String(t || '').trim(); if (!t) return ['', ''];
+  if (t.indexOf('\t') >= 0) { const p = t.split('\t'); return [clean(p[0], 60), clean(p.slice(1).join(' '), 60)]; }
+  if (t.indexOf(',') >= 0) { const p = t.split(','); return [clean(p.slice(1).join(' '), 60), clean(p[0], 60)]; }   // "Surname, Name"
+  const w = t.split(/\s+/); return w.length === 1 ? [clean(w[0], 60), ''] : [clean(w.slice(0, -1).join(' '), 60), clean(w[w.length - 1], 60)];
+}
 function writeFields(name, row, first, values) {
   sh(name).getRange(row, HEAD[name].indexOf(first) + 1, 1, values.length).setValues([values]);
 }
@@ -243,6 +254,7 @@ function dState(x) {
   return {
     login: x.login, now: Date.now(),
     session: { name: String(x.s['Session name']), date: dateText(x.s['Date']) },
+    assigned: { name: String(d['Assigned name'] || ''), surname: String(d['Assigned surname'] || '') },
     profile: d['Name'] ? { name: d['Name'], surname: d['Surname'], mine: d['Mine'], team: d['Team'], cell: String(d['Cellphone']), email: d['Email'] } : null,
     consentAt: ms(d['POPIA consent at']), startedAt: ms(d['Started at']), deadline: deadlineOf(x), submittedAt: ms(d['Submitted at']),
     auto: d['Auto submitted'] === 'Yes',
@@ -485,12 +497,18 @@ function newLogins(sid, c, n) {
 function aCreateSession(token, p) {
   auth(token);
   return withLock(function () {
-    const c = getCourse(clean(p.cid, 60)), n = Math.floor(Number(p.n));
+    const names = (Array.isArray(p.names) ? p.names : []).map(splitName).filter(function (x) { return x[0] || x[1]; });
+    const c = getCourse(clean(p.cid, 60)), n = Math.max(Math.floor(Number(p.n)) || 0, names.length);
     if (!clean(p.name)) throw new Error('Give the session a name.');
     if (!(n >= 1 && n <= 200)) throw new Error('Issue between 1 and 200 logins.');
     const id = 'S' + Date.now().toString(36).toUpperCase();
     sh(SH.SES).appendRow([id, c.id, courseLabel(c), clean(p.name), clean(p.date, 10), clean(p.venue), clean(p.assessor), new Date(), '']);
-    newLogins(id, c, n);
+    const made = newLogins(id, c, n);
+    if (names.length) {
+      ensureHeaders(SH.DEL);
+      const all = rows(SH.DEL), byLogin = {}; all.forEach(function (d) { byLogin[String(d['Login'])] = d._row; });
+      made.forEach(function (m, i) { if (names[i]) writeFields(SH.DEL, byLogin[m.login], 'Assigned name', names[i]); });
+    }
     return id;
   });
 }
@@ -499,7 +517,7 @@ function aSession(token, sid) {
   const s = findRow(SH.SES, sid); if (!s) throw new Error('This session no longer exists.');
   const c = getCourse(String(s['Course ID']));
   const ds = rows(SH.DEL).filter(function (d) { return String(d['Session ID']) === String(sid); }).map(function (d) {
-    return { login: String(d['Login']), pin: String(d['PIN']), name: String(d['Name']), surname: String(d['Surname']), mine: String(d['Mine']), team: String(d['Team']),
+    return { login: String(d['Login']), pin: String(d['PIN']), aname: String(d['Assigned name'] || ''), asurname: String(d['Assigned surname'] || ''), name: String(d['Name']), surname: String(d['Surname']), mine: String(d['Mine']), team: String(d['Team']),
       cell: String(d['Cellphone']), email: String(d['Email']), status: statusOf(d), startedAt: ms(d['Started at']), submittedAt: ms(d['Submitted at']),
       total: d['Total'] === '' ? null : Number(d['Total']), max: Number(d['Out of']) || null, pct: d['Percent'] === '' ? null : Number(d['Percent']) };
   });
@@ -522,6 +540,17 @@ function aMark(token, sid) {
     return { marked: n, competent: ok };
   });
 }
+/** list: [{login, name, surname}] for logins in this session */
+function aAssignNames(token, sid, list) {
+  auth(token);
+  return withLock(function () {
+    ensureHeaders(SH.DEL);
+    const rowsBy = {}; rows(SH.DEL).forEach(function (d) { if (String(d['Session ID']) === String(sid)) rowsBy[String(d['Login'])] = d._row; });
+    let n = 0;
+    (list || []).forEach(function (x) { const r = rowsBy[String(x.login)]; if (!r) return; writeFields(SH.DEL, r, 'Assigned name', [clean(x.name, 60), clean(x.surname, 60)]); n++; });
+    return n;
+  });
+}
 function aCloseTest(token, login) {
   auth(token);
   return withLock(function () {
@@ -534,7 +563,8 @@ function aReset(token, login) {
   auth(token);
   return withLock(function () {
     const d = findRow(SH.DEL, login); if (!d) throw new Error('Login not found.');
-    const from = HEAD.Delegates.indexOf('Name'); writeFields(SH.DEL, d._row, 'Name', new Array(HEAD.Delegates.length - from).fill(''));
+    const from = HEAD.Delegates.indexOf('Name'), to = HEAD.Delegates.indexOf('Updated');
+    writeFields(SH.DEL, d._row, 'Name', new Array(to - from + 1).fill(''));
     return true;
   });
 }

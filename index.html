@@ -175,6 +175,10 @@ tbody tr:hover{background:var(--soft)}
 .slips{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px}
 .slip{border:2px dashed #aab2bb;border-radius:12px;padding:14px 16px;background:#fff;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center}
 .slip img{height:44px;grid-row:span 3}
+.slip .slink{grid-column:1/-1;display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:2px;font-size:13px;line-height:1.35}
+.slip .slink b{overflow-wrap:anywhere;font-size:13.5px}
+.slip .blank{display:inline-block;width:70%;border-bottom:1.5px solid #8a929b;height:1.1em;vertical-align:bottom}
+.slip .slink svg{flex:none}
 .slip .l{font:700 24px "Barlow Condensed",sans-serif;letter-spacing:.05em}
 .res-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px 24px;align-items:center}
 @media(max-width:700px){.res-head{grid-template-columns:auto minmax(0,1fr)}.res-head .stamp{grid-column:1/-1;justify-self:start}}
@@ -205,6 +209,7 @@ tbody tr:hover{background:var(--soft)}
 <main id="app"><p>Loading…</p></main>
 <div id="ovl"></div>
 <script src="config.js"></script>
+<script src="assets/qrcode.js"></script>
 <script>
 new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
 {
@@ -215,6 +220,9 @@ const fmtDT=t=>t?new Date(t).toLocaleString("en-ZA",{dateStyle:"medium",timeStyl
 const wideQ=matchMedia("(min-width:1024px)");
 let busyN=0;const busy=d=>{busyN=Math.max(0,busyN+d);$("#busy").classList.toggle("on",busyN>0)};
 const IMG={MRS:"assets/mrs-badge.png",SFR:"assets/sfr-badge.png"};
+const APPURL=location.origin+location.pathname.replace(/index\.html$/,"");
+/* QR code as inline SVG (needs the qrcode-generator library; without it only the link is shown) */
+function qr(text){try{if(typeof qrcode!=="function")return "";const q=qrcode(0,"M");q.addData(text);q.make();const n=q.getModuleCount();let d="";for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+=`M${c} ${r}h1v1h-1z`;return `<svg viewBox="-2 -2 ${n+4} ${n+4}" width="92" height="92" role="img" aria-label="QR code"><rect x="-2" y="-2" width="${n+4}" height="${n+4}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`}catch(e){return ""}}
 const API=(window.MRS_CONFIG&&window.MRS_CONFIG.apiUrl||"").trim();
 /* every request goes to the Google Apps Script web app (the Google Sheet). text/plain avoids a CORS pre-flight. */
 async function call(fn,...args){
@@ -255,7 +263,7 @@ function header(badge,sub,who){
  const pf=$("#pf");if(pf)pf.onclick=()=>go("aProfile",{assessor:true,back:V.view==="aProfile"?"aDash":V.view,sid:V.sid,dl:V.dl});
  const lo=$("#lo");if(lo)lo.onclick=async()=>{if(V.view==="dTest")await flush();if(V.assessor){TOKEN=null;ME=null;ss("tok",null);ss("me",null)}D=null;go("home")};
 }
-function render(){if(!API&&V.view!=="home")return notReady();({home,dLogin,dReg,dIntro,dTest,dDone,aLogin,aProfile,aEdit,aDash,aNew,aSess,aSlips,aRes,aCourses}[V.view]||home)()}
+function render(){if(!API&&V.view!=="home")return notReady();({home,dLogin,dReg,dIntro,dTest,dDone,aLogin,aProfile,aEdit,aNames,aDash,aNew,aSess,aSlips,aRes,aCourses}[V.view]||home)()}
 const loading=t=>{$("#app").innerHTML=`<div class="card narrow empty"><p class="hint">${esc(t||"Loading…")}</p></div>`};
 const fail=e=>{if(e.message!=="AUTH")$("#app").innerHTML=`<div class="card narrow"><h2>Something went wrong</h2><p>${esc(e.message)}</p><button class="pri" id="rt">Try again</button> <button id="hm">Home</button></div>`,$("#rt")&&($("#rt").onclick=render),$("#hm")&&($("#hm").onclick=()=>go("home"))};
 function ask(msg,yes,label){$("#ovl").innerHTML=`<div class="ov"><div class="sheet" role="dialog" aria-modal="true" style="max-width:560px"><div class="bd" style="padding-top:22px"><p style="font-size:18px">${esc(msg)}</p><div class="row"><button class="pri" id="y">${esc(label||"Yes")}</button><button id="n">Cancel</button></div></div></div></div>`;$("#n").onclick=()=>$("#ovl").innerHTML="";$("#y").onclick=()=>{$("#ovl").innerHTML="";yes()}}
@@ -290,7 +298,7 @@ function dLogin(){
 }
 function dRoute(){go(D.submittedAt?"dDone":!D.profile?"dReg":D.startedAt?"dTest":"dIntro",{si:0})}
 function dReg(){
- const c=D.course;header(c.badge,c.title,dWho());const p=D.profile||{};
+ const c=D.course;header(c.badge,c.title,dWho());const p=D.profile||{name:D.assigned&&D.assigned.name,surname:D.assigned&&D.assigned.surname};
  $("#app").innerHTML=`<div class="card narrow"><h2>Delegate registration</h2><p class="hint">${esc(c.title)} · ${esc(D.session.name)}. Fields marked <span class="req">*</span> are required.</p>
  <form id="f" novalidate><div class="grid2">
  <div><label class="f" for="nm">Name <span class="req">*</span></label><input type="text" id="nm" value="${esc(p.name)}" autocomplete="given-name"></div>
@@ -487,10 +495,14 @@ async function aNew(){
  <div><label class="f" for="v">Venue / station</label><input type="text" id="v"></div>
  <div><label class="f" for="as">Assessor name</label><input type="text" id="as"></div>
  <div><label class="f" for="q">Number of delegate logins</label><input type="number" id="q" min="1" max="200" value="10" inputmode="numeric"></div></div>
+ <label class="f" for="nl">Delegate names <span class="hint">(optional – one per line, "Name Surname", or paste two columns from Excel)</span></label><textarea id="nl" style="min-height:120px" placeholder="Thabo Mokoena&#10;Pieter Botha&#10;Sipho Dlamini"></textarea>
+ <p class="hint" id="nlc">Logins are created for every name; extra logins without names are added up to the number above. You can also assign or change names later.</p>
  <p class="err" id="e" role="alert"></p><div class="row"><button class="pri big">Create session and logins</button><button type="button" id="bk">Cancel</button></div></form></div>`;
  $("#bk").onclick=()=>go("aDash",{assessor:true});
+ $("#nl").oninput=()=>{const k=$("#nl").value.split(/\r?\n/).filter(x=>x.trim()).length;if(k>+$("#q").value)$("#q").value=k;$("#nlc").textContent=k?`${k} name${k>1?"s":""} entered – ${Math.max(k,+$("#q").value)} logins will be created.`:"Logins are created for every name; extra logins without names are added up to the number above. You can also assign or change names later."};
  $("#f").onsubmit=async ev=>{ev.preventDefault();$("#e").textContent="";
-  try{const sid=await call("aCreateSession",TOKEN,{cid:$("#c").value,name:$("#n").value,date:$("#dt").value,venue:$("#v").value,assessor:$("#as").value,n:$("#q").value});go("aSlips",{assessor:true,sid})}catch(e){$("#e").textContent=e.message}};
+  const names=$("#nl").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  try{const sid=await call("aCreateSession",TOKEN,{cid:$("#c").value,name:$("#n").value,date:$("#dt").value,venue:$("#v").value,assessor:$("#as").value,n:Math.max(+$("#q").value||0,names.length),names});go("aSlips",{assessor:true,sid})}catch(e){$("#e").textContent=e.message}};
 }
 const ST={new:"Not started",registered:"Registered",writing:"Writing",submitted:"Submitted",competent:"Competent",nyc:"Not yet competent"};
 async function aSlips(){
@@ -498,10 +510,32 @@ async function aSlips(){
  let s;try{s=await call("aSession",TOKEN,V.sid)}catch(e){return fail(e)}
  header(s.course.badge,s.course.title,AW());
  $("#app").innerHTML=`<div class="row between noprint" style="margin-bottom:10px"><h2 style="margin:0">Login slips – ${esc(s.name)}</h2><div class="row"><button id="bk">Back to session</button><button id="cp">Copy list</button><button class="pri" id="pr">${I.print} Print slips</button></div></div><p class="hint noprint">Cut out and hand one slip to each delegate. Delegates open the app link on their phone and choose “I am a delegate”.</p>
- <div class="slips">${s.delegates.map(d=>`<div class="slip"><img src="${IMG[s.course.badge==="SFR"?"SFR":"MRS"]}" alt=""><span class="hint">${esc(s.course.title)} · ${esc(s.date)}</span><span>Login <span class="l">${esc(d.login)}</span></span><span>PIN <span class="l">${esc(d.pin)}</span></span></div>`).join("")}</div>`;
+ <div class="slips">${s.delegates.map(d=>`<div class="slip"><img src="${IMG[s.course.badge==="SFR"?"SFR":"MRS"]}" alt=""><span class="hint">${esc(s.course.title)} · ${esc(s.date)}</span><span>Login <span class="l">${esc(d.login)}</span></span><span>PIN <span class="l">${esc(d.pin)}</span></span><span style="grid-column:1/-1;border-top:1px solid var(--line);padding-top:6px;margin-top:4px">Name: ${d.aname||d.asurname?`<b style="font-size:17px">${esc((d.aname+" "+d.asurname).trim())}</b>`:'<span class="blank"></span>'}</span>
+ <span class="slink">${qr(APPURL+"?u="+encodeURIComponent(d.login))}<span>Open the app:<br><b>${esc(APPURL.replace(/^https?:\/\//,"").replace(/\/$/,""))}</b><br><span class="hint">or scan the code with your phone camera</span></span></span></div>`).join("")}</div>`;
  $("#pr").onclick=()=>{try{window.print()}catch(e){toast("Printing is not available on this device.")}};
- $("#cp").onclick=()=>copy(s.delegates.map(d=>`${d.login}\t${d.pin}`).join("\n"),"Login list copied");
+ $("#cp").onclick=()=>copy(["Login\tPIN\tName\tSurname",...s.delegates.map(d=>`${d.login}\t${d.pin}\t${d.aname}\t${d.asurname}`)].join("\n"),"Login list copied");
  $("#bk").onclick=()=>go("aSess",{assessor:true,sid:s.id});
+}
+async function aNames(){
+ header("MRS","Assign names",AW());loading();
+ let s;try{s=await call("aSession",TOKEN,V.sid)}catch(e){return fail(e)}
+ header(s.course.badge,s.course.title,AW());
+ const ds=s.delegates.slice().sort((a,b)=>a.login.localeCompare(b.login));
+ $("#app").innerHTML=`<div class="row between" style="margin-bottom:10px"><h2 style="margin:0">Assign names – ${esc(s.name)}</h2><div class="row"><button id="bk">Cancel</button><button class="pri" id="sv">Save names</button></div></div>
+ <p class="hint">Give each login the name of the delegate who will use it. The name prints on the login slip and is filled in for the delegate when they register (they can still correct it). Delegates who already registered keep the name they entered.</p>
+ <details class="card" style="padding:14px 18px"><summary style="cursor:pointer;font-weight:600">Paste a list of names</summary><p class="hint">One delegate per line, "Name Surname" or two columns copied from Excel. Names fill the logins from the top, skipping logins that already have a name.</p><textarea id="pl" style="min-height:110px"></textarea><button style="margin-top:8px" id="pf">Fill the logins below</button></details>
+ <div class="card scroll"><table class="stack"><thead><tr><th>Login</th><th>Name</th><th>Surname</th><th>Status</th></tr></thead><tbody>
+ ${ds.map(d=>`<tr><td><b>${esc(d.login)}</b><br><span class="hint">PIN ${esc(d.pin)}</span></td><td><input type="text" data-l="${esc(d.login)}" data-f="n" value="${esc(d.aname)}" aria-label="Name for ${esc(d.login)}"></td><td><input type="text" data-l="${esc(d.login)}" data-f="s" value="${esc(d.asurname)}" aria-label="Surname for ${esc(d.login)}"></td><td><span class="pill ${d.status}">${ST[d.status]}</span>${d.name?`<br><span class="hint">registered as ${esc(d.name+" "+d.surname)}</span>`:""}</td></tr>`).join("")}
+ </tbody></table></div><div class="row"><button class="pri big" id="sv2">Save names</button><button id="sl">Save and print slips</button></div>`;
+ $("#bk").onclick=()=>go("aSess",{assessor:true,sid:s.id});
+ $("#pf").onclick=()=>{const lines=$("#pl").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);let i=0;
+  for(const d of ds){if(i>=lines.length)break;const n=document.querySelector(`[data-l="${CSS.escape(d.login)}"][data-f="n"]`),su=document.querySelector(`[data-l="${CSS.escape(d.login)}"][data-f="s"]`);if(n.value||su.value)continue;
+   const t=lines[i++];let a,b;if(t.includes("\t")){[a,...b]=t.split("\t");b=b.join(" ")}else if(t.includes(",")){const p=t.split(",");b=p[0];a=p.slice(1).join(" ")}else{const w=t.split(/\s+/);b=w.length>1?w.pop():"";a=w.join(" ")}
+   n.value=a.trim();su.value=b.trim()}
+  toast(i<lines.length?`${i} names filled – ${lines.length-i} left over. Add more logins first.`:`${i} names filled. Click Save names.`)};
+ const save=async(then)=>{const list=ds.map(d=>({login:d.login,name:document.querySelector(`[data-l="${CSS.escape(d.login)}"][data-f="n"]`).value,surname:document.querySelector(`[data-l="${CSS.escape(d.login)}"][data-f="s"]`).value}));
+  try{await call("aAssignNames",TOKEN,s.id,list);toast("Names saved");go(then,{assessor:true,sid:s.id})}catch(e){toast(e.message)}};
+ $("#sv").onclick=()=>save("aSess");$("#sv2").onclick=()=>save("aSess");$("#sl").onclick=()=>save("aSlips");
 }
 function copy(t,msg){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(msg)).catch(()=>{$("#ovl").innerHTML=`<div class="ov"><div class="sheet"><div class="bd" style="padding-top:20px"><h3>Copy this text</h3><textarea style="min-height:240px" readonly>${esc(t)}</textarea><button id="cx">Close</button></div></div></div>`;$("#cx").onclick=()=>$("#ovl").innerHTML=""})}
 async function aSess(quiet){
@@ -516,9 +550,9 @@ async function aSess(quiet){
  <div class="markbox noprint"><div><p><b>${toMark} test${toMark===1?"":"s"} waiting to be marked</b></p><p>${writing} delegate${writing===1?"":"s"} still writing · this page refreshes every 15 seconds</p></div><button class="pri big" id="mk" ${toMark?"":"disabled"}>Mark ${toMark||""} submitted test${toMark===1?"":"s"}</button></div>
  <div class="kpi" style="margin-bottom:18px"><div><b>${ds.length}</b>logins issued</div><div><b>${sub}</b>submitted</div><div><b>${comp} / ${mk.length}</b>competent</div><div><b>${avg===null?"–":avg+"%"}</b>average mark</div></div>
  <div class="card scroll" style="padding-top:10px"><table class="stack"><thead><tr><th>Login</th><th>Delegate</th><th>Mine / team</th><th>Status</th><th class="n">Mark</th><th class="noprint">Actions</th></tr></thead><tbody>
- ${ds.map(d=>`<tr><td><b>${esc(d.login)}</b><br><span class="hint">PIN ${esc(d.pin)}</span></td><td>${d.name?esc(d.name+" "+d.surname)+"<br><span class='hint'>"+esc(d.cell)+"</span>":""}</td><td>${d.mine?esc(d.mine)+"<br><span class='hint'>"+esc(d.team)+"</span>":""}</td><td><span class="pill ${d.status}">${ST[d.status]}</span></td><td class="n">${d.pct!==null?`<b>${d.total}/${d.max}</b><br><span class="hint">${d.pct}%</span>`:""}</td><td class="noprint"><div class="row">${d.pct!==null?`<button class="sm" data-v="${esc(d.login)}">Result sheet</button>`:""}${d.status==="writing"?`<button class="sm" data-f="${esc(d.login)}">Close test</button>`:""}${d.status!=="new"?`<button class="sm link" data-r="${esc(d.login)}">Reset</button>`:""}</div></td></tr>`).join("")}
+ ${ds.map(d=>`<tr><td><b>${esc(d.login)}</b><br><span class="hint">PIN ${esc(d.pin)}</span></td><td>${d.name?esc(d.name+" "+d.surname)+"<br><span class='hint'>"+esc(d.cell)+"</span>":(d.aname||d.asurname)?esc((d.aname+" "+d.asurname).trim())+"<br><span class='hint'>assigned – not registered yet</span>":""}</td><td>${d.mine?esc(d.mine)+"<br><span class='hint'>"+esc(d.team)+"</span>":""}</td><td><span class="pill ${d.status}">${ST[d.status]}</span></td><td class="n">${d.pct!==null?`<b>${d.total}/${d.max}</b><br><span class="hint">${d.pct}%</span>`:""}</td><td class="noprint"><div class="row">${d.pct!==null?`<button class="sm" data-v="${esc(d.login)}">Result sheet</button>`:""}${d.status==="writing"?`<button class="sm" data-f="${esc(d.login)}">Close test</button>`:""}${d.status!=="new"?`<button class="sm link" data-r="${esc(d.login)}">Reset</button>`:""}</div></td></tr>`).join("")}
  </tbody></table></div>
- <div class="row noprint"><button id="sl">${I.print} Login slips</button><button id="add">+ 5 logins</button><button id="cc">Copy results</button><button id="cl">${s.closed?"Reopen session":"Close session"}</button><button class="link" id="del">Delete session</button></div>`;
+ <div class="row noprint"><button id="asn">Assign names to logins</button><button id="sl">${I.print} Login slips</button><button id="add">+ 5 logins</button><button id="cc">Copy results</button><button id="cl">${s.closed?"Reopen session":"Close session"}</button><button class="link" id="del">Delete session</button></div>`;
  scrollTo(0,y);
  $("#bk").onclick=()=>go("aDash",{assessor:true});
  $("#mk").onclick=async()=>{try{const r=await call("aMark",TOKEN,s.id);toast(`${r.marked} test${r.marked===1?"":"s"} marked: ${r.competent} competent, ${r.marked-r.competent} not yet competent`);aSess(true)}catch(e){toast(e.message)}};
@@ -526,6 +560,7 @@ async function aSess(quiet){
  $$("[data-f]").forEach(b=>b.onclick=()=>ask(`Close the test for ${b.dataset.f}? It is submitted with the answers saved so far.`,async()=>{try{await call("aCloseTest",TOKEN,b.dataset.f);aSess(true)}catch(e){toast(e.message)}},"Close test"));
  $$("[data-r]").forEach(b=>b.onclick=()=>ask(`Reset ${b.dataset.r}? The registration, answers and result for this login are cleared so the delegate can start again. This cannot be undone.`,async()=>{try{await call("aReset",TOKEN,b.dataset.r);aSess(true)}catch(e){toast(e.message)}},"Reset login"));
  $("#sl").onclick=()=>go("aSlips",{assessor:true,sid:s.id});
+ $("#asn").onclick=()=>go("aNames",{assessor:true,sid:s.id});
  $("#add").onclick=async()=>{try{await call("aAddLogins",TOKEN,s.id,5);toast("5 logins added");aSess(true)}catch(e){toast(e.message)}};
  $("#cc").onclick=()=>copy([["Login","Name","Surname","Mine","Team","Cellphone","Status","Total","Out of","%"].join("\t"),...ds.map(d=>[d.login,d.name,d.surname,d.mine,d.team,d.cell,ST[d.status],d.total??"",d.max??"",d.pct??""].join("\t"))].join("\n"),"Results copied – paste into Excel");
  $("#cl").onclick=async()=>{try{await call("aToggleClose",TOKEN,s.id);aSess(true)}catch(e){toast(e.message)}};
@@ -694,7 +729,9 @@ addEventListener("visibilitychange",()=>{if(document.hidden&&D&&dirty)flush()});
 let rz=null;wideQ.addEventListener("change",()=>{clearTimeout(rz);rz=setTimeout(()=>{if(V.view==="dTest"){V.arm=null;const y=scrollY;dTest();scrollTo(0,y)}},150)});
 addEventListener("resize",()=>{const b=$("#tbar");if(b)document.documentElement.style.setProperty("--bar",b.offsetHeight+"px")});
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
-go(TOKEN?"aDash":"home",{assessor:!!TOKEN});
+const preU=new URLSearchParams(location.search).get("u");
+if(preU){history.replaceState(null,"",location.pathname);go("dLogin");const u=$("#u");if(u){u.value=preU.toUpperCase().slice(0,20);$("#p").focus()}}
+else go(TOKEN?"aDash":"home",{assessor:!!TOKEN});
 }
 </script>
 </body>

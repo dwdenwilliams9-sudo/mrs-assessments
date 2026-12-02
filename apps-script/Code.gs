@@ -16,7 +16,7 @@ const HEAD = {
   Sessions: ['Session ID', 'Course ID', 'Course', 'Session name', 'Date', 'Venue', 'Assessor', 'Created', 'Closed'],
   Delegates: ['Login', 'PIN', 'Session ID', 'Name', 'Surname', 'Mine', 'Team', 'Cellphone', 'Email', 'POPIA consent at',
     'Started at', 'Submitted at', 'Auto submitted', 'Section scores', 'Total', 'Out of', 'Percent', 'Result', 'Marked at',
-    'Assessor feedback', 'Candidate comments', 'Answers (JSON)', 'Updated', 'Assigned name', 'Assigned surname', 'Mine group']
+    'Assessor feedback', 'Candidate comments', 'Answers (JSON)', 'Updated', 'Assigned name', 'Assigned surname', 'Mine group', 'Assigned cell', 'Device', 'Device set at']
 };
 /** Optional: the Google Sheet's ID (from its URL). Needed only when this script is NOT opened from the Sheet's Extensions menu. */
 const SHEET_ID_DEFAULT = '';
@@ -42,10 +42,12 @@ const EXAMPLE_COURSE = {
 function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function doGet() { return json({ ok: true, app: APP_TITLE, ready: !!prop('SHEET_ID') }); }
 /** The GitHub-hosted app posts {fn, args} as text/plain JSON (no CORS pre-flight). */
+let DEV = '';   // random ID the app keeps on each phone / browser (sent with every request)
 function doPost(e) {
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const API = { dLogin, dRegister, dStart, dSave, dSubmit, aStatus, aSetup, aLogin, aChangePassword, aRequestReset, aResetPassword, aMe, aUpdateProfile, aAssessors, aAddAssessor, aRemoveAssessor, aInfo, aSessions, aCreateSession, aSession, aAssignNames, aMark, aCloseTest, aReset, aAddLogins, aToggleClose, aDeleteSession, aResult, aSaveFeedback, aCourses, aGetCourse, aSaveCourse, aSetPass, aAddCourse, aRemoveCourse, aTemplate };
+    DEV = clean(req.dev, 64);
+    const API = { dLogin, dRegister, dStart, dSave, dSubmit, aStatus, aSetup, aLogin, aChangePassword, aRequestReset, aResetPassword, aMe, aUpdateProfile, aAssessors, aAddAssessor, aRemoveAssessor, aInfo, aSessions, aCreateSession, aSession, aAssignNames, aMark, aCloseTest, aReset, aReleaseDevice, aAddLogins, aToggleClose, aDeleteSession, aResult, aSaveFeedback, aCourses, aGetCourse, aSaveCourse, aSetPass, aAddCourse, aRemoveCourse, aTemplate };
     const fn = Object.prototype.hasOwnProperty.call(API, req.fn) ? API[req.fn] : null;
     if (!fn) throw new Error('Unknown request.');
     return json({ ok: true, data: fn.apply(null, Array.isArray(req.args) ? req.args : []) });
@@ -102,8 +104,9 @@ function findRow(name, key) {
   const s = sh(name), last = s.getLastRow();
   if (last < 2) return null;
   const col = s.getRange(2, 1, last - 1, 1).getValues();
+  const nk = name === SH.DEL ? normLogin : function (x) { return String(x).trim().toUpperCase(); }, want = nk(key);
   for (let i = 0; i < col.length; i++) {
-    if (String(col[i][0]).trim().toUpperCase() === String(key).trim().toUpperCase()) {
+    if (nk(col[i][0]) === want) {
       const r = i + 2;
       return toObj(name, s.getRange(r, 1, 1, HEAD[name].length).getValues()[0], r);
     }
@@ -116,7 +119,22 @@ function ensureHeaders(name) {
   const s = sh(name), h = HEAD[name], cur = s.getRange(1, 1, 1, h.length).getValues()[0];
   h.forEach(function (k, j) { if (cur[j] !== k) s.getRange(1, j + 1).setValue(k).setFontWeight('bold').setBackground('#c8102e').setFontColor('#ffffff'); });
 }
+/** Logins are matched without dashes, spaces or case: "HAR-4821", "har 4821" and "HAR4821" are the same login. */
+function normLogin(x) { return String(x == null ? '' : x).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+/** South African cellphone number -> 0XXXXXXXXX, or '' if it is not one. */
+function normCell(x) {
+  const c = String(x == null ? '' : x).replace(/[\s()\-.]/g, '');
+  const m = c.match(/^(?:\+?27|0)([6-8]\d{8})$/); return m ? '0' + m[1] : '';
+}
+/** "Name Surname 082 123 4567" -> [name, surname, cell] (the cellphone number is optional). */
 function splitName(t) {
+  t = String(t || '').trim(); if (!t) return ['', '', ''];
+  let cell = '';
+  const m = t.match(/(?:\+?27|\b0)[\s-]?[6-8]\d(?:[\s-]?\d){7}\b/);
+  if (m) { cell = normCell(m[0]); if (cell) t = (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).replace(/[\t,;]+\s*$/, '').trim(); }
+  const n = splitName2(t); n.push(cell); return n;
+}
+function splitName2(t) {
   t = String(t || '').trim(); if (!t) return ['', ''];
   if (t.indexOf('\t') >= 0) { const p = t.split('\t'); return [clean(p[0], 60), clean(p.slice(1).join(' '), 60)]; }
   if (t.indexOf(',') >= 0) { const p = t.split(','); return [clean(p.slice(1).join(' '), 60), clean(p[0], 60)]; }   // "Surname, Name"
@@ -245,7 +263,16 @@ function dAuth(login, pin) {
   if (!d || String(d['PIN']).trim() !== clean(pin, 10)) throw new Error('The login or PIN is not correct. Check your slip or ask your assessor.');
   const s = findRow(SH.SES, String(d['Session ID']));
   if (!s) throw new Error('This test session no longer exists. Speak to your assessor.');
+  lockToDevice(d);
   return { d: d, s: s, c: getCourse(String(s['Course ID'])), login: String(d['Login']).toUpperCase() };
+}
+/** The first phone / browser that logs in with a login owns it; any other device is refused until the assessor releases it. */
+function lockToDevice(d) {
+  if (!DEV) throw new Error('Please refresh the app (pull down or press F5) and log in again.');
+  const have = String(d['Device'] || '');
+  if (have === DEV) return;
+  if (have) throw new Error('This login is already in use on another phone or computer. If this is your own login, ask your assessor to release it.');
+  ensureHeaders(SH.DEL); writeFields(SH.DEL, d._row, 'Device', [DEV, new Date()]); d['Device'] = DEV;
 }
 function deadlineOf(x) { const st = ms(x.d['Started at']); return st ? st + x.c.timeMins * 60000 : 0; }
 function storedAnswers(d) { try { return JSON.parse(d['Answers (JSON)'] || '{}'); } catch (e) { return {}; } }
@@ -287,6 +314,8 @@ function dRegister(login, pin, p) {
   if (!v.group) throw new Error('Enter your mine / entity group name (e.g. Harmony).');
   if (!v.team) throw new Error('Enter your team name.');
   if (!/^(\+27|0)[6-8]\d{8}$/.test(cell)) throw new Error('Enter a valid South African cellphone number, e.g. 082 123 4567.');
+  const want = normCell(x.d['Assigned cell']);
+  if (want && normCell(cell) !== want) throw new Error('This cellphone number does not match the number your assessor recorded for this login. Enter your own number, or speak to your assessor.');
   if (v.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email)) throw new Error('The email address does not look right. Correct it or leave it blank.');
   if (p.consent !== true) throw new Error('You must tick the declaration to continue.');
   writeFields(SH.DEL, x.d._row, 'Name', [v.name, v.surname, v.mine, v.team, "'" + v.cell, v.email, new Date()]);
@@ -481,12 +510,12 @@ function aSessions(token) {
   }).sort(function (a, b) { return b.created - a.created; });
 }
 function newLogins(sid, c, n) {
-  const have = {}; rows(SH.DEL).forEach(function (d) { have[String(d['Login']).toUpperCase()] = 1; });
+  const have = {}; rows(SH.DEL).forEach(function (d) { have[normLogin(d['Login'])] = 1; });
   const pre = (c.id.split(/[-_\s]+/).map(function (w) { return w[0]; }).join('').toUpperCase() + 'XX').slice(0, 3);
   const out = [];
   let guard = 0;
   while (out.length < n && guard++ < 100000) {
-    const l = pre + '-' + (1000 + Math.floor(Math.random() * 9000));
+    const l = pre + (1000 + Math.floor(Math.random() * 9000));   // e.g. HAR4821 – no dash to type
     if (have[l]) continue; have[l] = 1;
     out.push([l, String(1000 + Math.floor(Math.random() * 9000)), sid]);
   }
@@ -509,7 +538,11 @@ function aCreateSession(token, p) {
     if (names.length) {
       ensureHeaders(SH.DEL);
       const all = rows(SH.DEL), byLogin = {}; all.forEach(function (d) { byLogin[String(d['Login'])] = d._row; });
-      made.forEach(function (m, i) { if (names[i]) writeFields(SH.DEL, byLogin[m.login], 'Assigned name', names[i]); });
+      made.forEach(function (m, i) {
+        if (!names[i]) return;
+        writeFields(SH.DEL, byLogin[m.login], 'Assigned name', [names[i][0], names[i][1]]);
+        if (names[i][2]) writeFields(SH.DEL, byLogin[m.login], 'Assigned cell', ["'" + names[i][2]]);
+      });
     }
     return id;
   });
@@ -519,7 +552,7 @@ function aSession(token, sid) {
   const s = findRow(SH.SES, sid); if (!s) throw new Error('This session no longer exists.');
   const c = getCourse(String(s['Course ID']));
   const ds = rows(SH.DEL).filter(function (d) { return String(d['Session ID']) === String(sid); }).map(function (d) {
-    return { login: String(d['Login']), pin: String(d['PIN']), aname: String(d['Assigned name'] || ''), asurname: String(d['Assigned surname'] || ''), name: String(d['Name']), surname: String(d['Surname']), mine: String(d['Mine']), group: String(d['Mine group'] || ''), team: String(d['Team']),
+    return { login: String(d['Login']), pin: String(d['PIN']), aname: String(d['Assigned name'] || ''), asurname: String(d['Assigned surname'] || ''), acell: String(d['Assigned cell'] || ''), device: !!String(d['Device'] || ''), name: String(d['Name']), surname: String(d['Surname']), mine: String(d['Mine']), group: String(d['Mine group'] || ''), team: String(d['Team']),
       cell: String(d['Cellphone']), email: String(d['Email']), status: statusOf(d), startedAt: ms(d['Started at']), submittedAt: ms(d['Submitted at']),
       total: d['Total'] === '' ? null : Number(d['Total']), max: Number(d['Out of']) || null, pct: d['Percent'] === '' ? null : Number(d['Percent']) };
   });
@@ -542,14 +575,21 @@ function aMark(token, sid) {
     return { marked: n, competent: ok };
   });
 }
-/** list: [{login, name, surname}] for logins in this session */
+/** list: [{login, name, surname, cell}] for logins in this session */
 function aAssignNames(token, sid, list) {
   auth(token);
   return withLock(function () {
     ensureHeaders(SH.DEL);
     const rowsBy = {}; rows(SH.DEL).forEach(function (d) { if (String(d['Session ID']) === String(sid)) rowsBy[String(d['Login'])] = d._row; });
     let n = 0;
-    (list || []).forEach(function (x) { const r = rowsBy[String(x.login)]; if (!r) return; writeFields(SH.DEL, r, 'Assigned name', [clean(x.name, 60), clean(x.surname, 60)]); n++; });
+    const bad = (list || []).filter(function (x) { return clean(x.cell, 30) && !normCell(x.cell); });
+    if (bad.length) throw new Error('Check the cellphone number for ' + bad.map(function (x) { return x.login; }).join(', ') + ' (e.g. 082 123 4567).');
+    (list || []).forEach(function (x) {
+      const r = rowsBy[String(x.login)]; if (!r) return;
+      writeFields(SH.DEL, r, 'Assigned name', [clean(x.name, 60), clean(x.surname, 60)]);
+      if (x.cell !== undefined) { const c = normCell(x.cell); writeFields(SH.DEL, r, 'Assigned cell', [c ? "'" + c : '']); }
+      n++;
+    });
     return n;
   });
 }
@@ -568,6 +608,16 @@ function aReset(token, login) {
     const from = HEAD.Delegates.indexOf('Name'), to = HEAD.Delegates.indexOf('Updated');
     writeFields(SH.DEL, d._row, 'Name', new Array(to - from + 1).fill(''));
     writeFields(SH.DEL, d._row, 'Mine group', ['']);
+    ensureHeaders(SH.DEL); writeFields(SH.DEL, d._row, 'Device', ['', '']);
+    return true;
+  });
+}
+/** Lets the login be used on a different phone (e.g. the delegate's battery died). Answers saved so far are kept. */
+function aReleaseDevice(token, login) {
+  auth(token);
+  return withLock(function () {
+    const d = findRow(SH.DEL, login); if (!d) throw new Error('Login not found.');
+    ensureHeaders(SH.DEL); writeFields(SH.DEL, d._row, 'Device', ['', '']);
     return true;
   });
 }

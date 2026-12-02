@@ -230,11 +230,15 @@ const standalone=matchMedia("(display-mode: standalone)").matches||navigator.sta
 (async()=>{try{const t=await (await fetch("config.js?v="+Date.now(),{cache:"no-store"})).text();const m=t.match(/apiUrl:\s*"([^"]*)"/);const u=m&&m[1].trim();
  if(u&&u!==API){API=u;window.MRS_CONFIG={apiUrl:u};if(V.view==="home")home();else render()}}catch(e){}})();
 /* every request goes to the Google Apps Script web app (the Google Sheet). text/plain avoids a CORS pre-flight. */
+/* A random ID kept on this phone/browser. A delegate login is locked to the first device that uses it. */
+let DEVID=null;
+function devId(){if(DEVID)return DEVID;let v=ls("dev");if(!v||!/^[a-z0-9]{16,64}$/.test(v)){const a=new Uint8Array(16);crypto.getRandomValues(a);v=Array.from(a,b=>b.toString(16).padStart(2,"0")).join("");ls("dev",v)}return DEVID=v}
+const normLogin=x=>String(x||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
 async function call(fn,...args){
  if(!API)throw new Error("The app is not connected to its Google Sheet yet (config.js).");
  busy(1);
  try{
-  let r;try{r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args}),redirect:"follow"})}
+  let r;try{r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args,dev:devId()}),redirect:"follow"})}
   catch(e){throw new Error("No connection to the server. Check the internet connection and try again.")}
   let j;try{j=await r.json()}catch(e){throw new Error("The server sent an unexpected reply. Check that the Apps Script deployment allows access for Anyone.")}
   if(!j.ok){if(j.error==="AUTH"){TOKEN=null;ss("tok",null);go("aLogin");toast("Your assessor session expired – log in again.");throw new Error("AUTH")}throw new Error(j.error||"Request failed.")}
@@ -290,12 +294,12 @@ function home(){
 function dWho(){return D&&D.profile?`<b>${esc(D.profile.name+" "+D.profile.surname)}</b>${esc(D.login)}`:esc(D?D.login:"")}
 function dLogin(){
  header("MRS","Delegate login");
- $("#app").innerHTML=`<div class="card narrow" style="max-width:480px"><h2>Delegate login</h2><p class="hint">Use the login and PIN on the slip your assessor gave you.</p>
- <form id="f" novalidate><label class="f" for="u">Login</label><input type="text" id="u" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. HAR-4821">
+ $("#app").innerHTML=`<div class="card narrow" style="max-width:480px"><h2>Delegate login</h2><p class="hint">Use the login and PIN on the slip your assessor gave you. Your login works only on the first phone you log in with, so use your own phone.</p>
+ <form id="f" novalidate><label class="f" for="u">Login</label><input type="text" id="u" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. HAR4821">
  <label class="f" for="p">PIN</label><input type="password" id="p" inputmode="numeric" autocomplete="off">
  <p class="err" id="e" role="alert"></p><button class="pri big wide">Log in</button></form><p style="text-align:center;margin:12px 0 0"><button class="link" id="bk">Back</button></p></div>`;
  $("#bk").onclick=()=>go("home");$("#u").focus();
- $("#f").onsubmit=async ev=>{ev.preventDefault();$("#e").textContent="";const u=$("#u").value.trim().toUpperCase(),p=$("#p").value.trim();
+ $("#f").onsubmit=async ev=>{ev.preventDefault();$("#e").textContent="";const u=normLogin($("#u").value),p=$("#p").value.trim();
   if(!u||!p){$("#e").textContent="Enter your login and PIN.";return}
   try{const st=await call("dLogin",u,p);D=Object.assign(st,{pin:p,offset:st.now-Date.now()});
    /* answers kept on this device that may not have reached the server (e.g. lost signal) */
@@ -502,7 +506,7 @@ async function aNew(){
  <div><label class="f" for="v">Venue / station</label><input type="text" id="v"></div>
  <div><label class="f" for="as">Assessor name</label><input type="text" id="as"></div>
  <div><label class="f" for="q">Number of delegate logins</label><input type="number" id="q" min="1" max="200" value="10" inputmode="numeric"></div></div>
- <label class="f" for="nl">Delegate names <span class="hint">(optional – one per line, "Name Surname", or paste two columns from Excel)</span></label><textarea id="nl" style="min-height:120px" placeholder="Thabo Mokoena&#10;Pieter Botha&#10;Sipho Dlamini"></textarea>
+ <label class="f" for="nl">Delegate names <span class="hint">(optional – one per line, "Name Surname" and, if you want, the cellphone number, or paste columns from Excel)</span></label><textarea id="nl" style="min-height:120px" placeholder="Thabo Mokoena 082 123 4567&#10;Pieter Botha 073 555 1234&#10;Sipho Dlamini"></textarea>
  <p class="hint" id="nlc">Logins are created for every name; extra logins without names are added up to the number above. You can also assign or change names later.</p>
  <p class="err" id="e" role="alert"></p><div class="row"><button class="pri big">Create session and logins</button><button type="button" id="bk">Cancel</button></div></form></div>`;
  $("#bk").onclick=()=>go("aDash",{assessor:true});
@@ -530,17 +534,18 @@ async function aNames(){
  const ds=s.delegates.slice().sort((a,b)=>a.login.localeCompare(b.login));
  $("#app").innerHTML=`<div class="row between" style="margin-bottom:10px"><h2 style="margin:0">Assign names – ${esc(s.name)}</h2><div class="row"><button id="bk">Cancel</button><button class="pri" id="sv">Save names</button></div></div>
  <p class="hint">Give each login the name of the delegate who will use it. The name prints on the login slip and is filled in for the delegate when they register (they can still correct it). Delegates who already registered keep the name they entered.</p>
- <details class="card" style="padding:14px 18px"><summary style="cursor:pointer;font-weight:600">Paste a list of names</summary><p class="hint">One delegate per line, "Name Surname" or two columns copied from Excel. Names fill the logins from the top, skipping logins that already have a name.</p><textarea id="pl" style="min-height:110px"></textarea><button style="margin-top:8px" id="pf">Fill the logins below</button></details>
- <div class="card scroll"><table class="stack"><thead><tr><th>Login</th><th>Name</th><th>Surname</th><th>Status</th></tr></thead><tbody>
- ${ds.map(d=>`<tr><td><b>${esc(d.login)}</b><br><span class="hint">PIN ${esc(d.pin)}</span></td><td><input type="text" data-l="${esc(d.login)}" data-f="n" value="${esc(d.aname)}" aria-label="Name for ${esc(d.login)}"></td><td><input type="text" data-l="${esc(d.login)}" data-f="s" value="${esc(d.asurname)}" aria-label="Surname for ${esc(d.login)}"></td><td><span class="pill ${d.status}">${ST[d.status]}</span>${d.name?`<br><span class="hint">registered as ${esc(d.name+" "+d.surname)}</span>`:""}</td></tr>`).join("")}
+ <p class="hint"><b>Cellphone (optional):</b> if you enter the delegate's cellphone number, the login can only be registered with that number – someone else holding the slip cannot use it.</p>
+ <details class="card" style="padding:14px 18px"><summary style="cursor:pointer;font-weight:600">Paste a list of names</summary><p class="hint">One delegate per line, "Name Surname" with the cellphone number if you have it, or columns copied from Excel. Names fill the logins from the top, skipping logins that already have a name.</p><textarea id="pl" style="min-height:110px"></textarea><button style="margin-top:8px" id="pf">Fill the logins below</button></details>
+ <div class="card scroll"><table class="stack"><thead><tr><th>Login</th><th>Name</th><th>Surname</th><th>Cellphone</th><th>Status</th></tr></thead><tbody>
+ ${ds.map(d=>`<tr><td><b>${esc(d.login)}</b><br><span class="hint">PIN ${esc(d.pin)}</span></td><td><input type="text" data-l="${esc(d.login)}" data-f="n" value="${esc(d.aname)}" aria-label="Name for ${esc(d.login)}"></td><td><input type="text" data-l="${esc(d.login)}" data-f="s" value="${esc(d.asurname)}" aria-label="Surname for ${esc(d.login)}"></td><td><input type="tel" data-l="${esc(d.login)}" data-f="c" value="${esc(d.acell)}" placeholder="optional" aria-label="Cellphone for ${esc(d.login)}"></td><td><span class="pill ${d.status}">${ST[d.status]}</span>${d.name?`<br><span class="hint">registered as ${esc(d.name+" "+d.surname)}</span>`:""}</td></tr>`).join("")}
  </tbody></table></div><div class="row"><button class="pri big" id="sv2">Save names</button><button id="sl">Save and print slips</button></div>`;
  $("#bk").onclick=()=>go("aSess",{assessor:true,sid:s.id});
  $("#pf").onclick=()=>{const lines=$("#pl").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);let i=0;
   for(const d of ds){if(i>=lines.length)break;const n=document.querySelector(`[data-l="${CSS.escape(d.login)}"][data-f="n"]`),su=document.querySelector(`[data-l="${CSS.escape(d.login)}"][data-f="s"]`);if(n.value||su.value)continue;
-   const t=lines[i++];let a,b;if(t.includes("\t")){[a,...b]=t.split("\t");b=b.join(" ")}else if(t.includes(",")){const p=t.split(",");b=p[0];a=p.slice(1).join(" ")}else{const w=t.split(/\s+/);b=w.length>1?w.pop():"";a=w.join(" ")}
+   let t=lines[i++];const cm=t.match(/(?:\+?27|\b0)[\s-]?[6-8]\d(?:[\s-]?\d){7}\b/);if(cm){const ce=document.querySelector(`[data-l="${CSS.escape(d.login)}"][data-f="c"]`);ce.value=cm[0].trim();t=(t.slice(0,cm.index)+" "+t.slice(cm.index+cm[0].length)).replace(/[\t,;\s]+$/,"").trim()}let a,b;if(t.includes("\t")){[a,...b]=t.split("\t");b=b.join(" ")}else if(t.includes(",")){const p=t.split(",");b=p[0];a=p.slice(1).join(" ")}else{const w=t.split(/\s+/);b=w.length>1?w.pop():"";a=w.join(" ")}
    n.value=a.trim();su.value=b.trim()}
   toast(i<lines.length?`${i} names filled – ${lines.length-i} left over. Add more logins first.`:`${i} names filled. Click Save names.`)};
- const save=async(then)=>{const list=ds.map(d=>({login:d.login,name:document.querySelector(`[data-l="${CSS.escape(d.login)}"][data-f="n"]`).value,surname:document.querySelector(`[data-l="${CSS.escape(d.login)}"][data-f="s"]`).value}));
+ const save=async(then)=>{const list=ds.map(d=>({login:d.login,name:document.querySelector(`[data-l="${CSS.escape(d.login)}"][data-f="n"]`).value,surname:document.querySelector(`[data-l="${CSS.escape(d.login)}"][data-f="s"]`).value,cell:document.querySelector(`[data-l="${CSS.escape(d.login)}"][data-f="c"]`).value}));
   try{await call("aAssignNames",TOKEN,s.id,list);toast("Names saved");go(then,{assessor:true,sid:s.id})}catch(e){toast(e.message)}};
  $("#sv").onclick=()=>save("aSess");$("#sv2").onclick=()=>save("aSess");$("#sl").onclick=()=>save("aSlips");
 }
@@ -557,7 +562,7 @@ async function aSess(quiet){
  <div class="markbox noprint"><div><p><b>${toMark} test${toMark===1?"":"s"} waiting to be marked</b></p><p>${writing} delegate${writing===1?"":"s"} still writing · this page refreshes every 15 seconds</p></div><button class="pri big" id="mk" ${toMark?"":"disabled"}>Mark ${toMark||""} submitted test${toMark===1?"":"s"}</button></div>
  <div class="kpi" style="margin-bottom:18px"><div><b>${ds.length}</b>logins issued</div><div><b>${sub}</b>submitted</div><div><b>${comp} / ${mk.length}</b>competent</div><div><b>${avg===null?"–":avg+"%"}</b>average mark</div></div>
  <div class="card scroll" style="padding-top:10px"><table class="stack"><thead><tr><th>Login</th><th>Delegate</th><th>Mine · group / team</th><th>Status</th><th class="n">Mark</th><th class="noprint">Actions</th></tr></thead><tbody>
- ${ds.map(d=>`<tr><td><b>${esc(d.login)}</b><br><span class="hint">PIN ${esc(d.pin)}</span></td><td>${d.name?esc(d.name+" "+d.surname)+"<br><span class='hint'>"+esc(d.cell)+"</span>":(d.aname||d.asurname)?esc((d.aname+" "+d.asurname).trim())+"<br><span class='hint'>assigned – not registered yet</span>":""}</td><td>${d.mine?esc(d.mine)+(d.group?" · "+esc(d.group):"")+"<br><span class='hint'>"+esc(d.team)+"</span>":""}</td><td><span class="pill ${d.status}">${ST[d.status]}</span></td><td class="n">${d.pct!==null?`<b>${d.total}/${d.max}</b><br><span class="hint">${d.pct}%</span>`:""}</td><td class="noprint"><div class="row">${d.pct!==null?`<button class="sm" data-v="${esc(d.login)}">Result sheet</button>`:""}${d.status==="writing"?`<button class="sm" data-f="${esc(d.login)}">Close test</button>`:""}${d.status!=="new"?`<button class="sm link" data-r="${esc(d.login)}">Reset</button>`:""}</div></td></tr>`).join("")}
+ ${ds.map(d=>`<tr><td><b>${esc(d.login)}</b><br><span class="hint">PIN ${esc(d.pin)}</span></td><td>${d.name?esc(d.name+" "+d.surname)+"<br><span class='hint'>"+esc(d.cell)+"</span>":(d.aname||d.asurname)?esc((d.aname+" "+d.asurname).trim())+"<br><span class='hint'>assigned – not registered yet</span>":""}</td><td>${d.mine?esc(d.mine)+(d.group?" · "+esc(d.group):"")+"<br><span class='hint'>"+esc(d.team)+"</span>":""}</td><td><span class="pill ${d.status}">${ST[d.status]}</span>${d.device&&!d.submittedAt?`<br><span class="hint">🔒 locked to one phone</span>`:""}${d.acell&&!d.name?`<br><span class="hint">must register with ${esc(d.acell)}</span>`:""}</td><td class="n">${d.pct!==null?`<b>${d.total}/${d.max}</b><br><span class="hint">${d.pct}%</span>`:""}</td><td class="noprint"><div class="row">${d.pct!==null?`<button class="sm" data-v="${esc(d.login)}">Result sheet</button>`:""}${d.status==="writing"?`<button class="sm" data-f="${esc(d.login)}">Close test</button>`:""}${d.device&&!d.submittedAt?`<button class="sm" data-rp="${esc(d.login)}">Release phone</button>`:""}${d.status!=="new"?`<button class="sm link" data-r="${esc(d.login)}">Reset</button>`:""}</div></td></tr>`).join("")}
  </tbody></table></div>
  <div class="row noprint"><button id="asn">Assign names to logins</button><button id="sl">${I.print} Login slips</button><button id="add">+ 5 logins</button><button id="cc">Copy results</button><button id="cl">${s.closed?"Reopen session":"Close session"}</button><button class="link" id="del">Delete session</button></div>`;
  scrollTo(0,y);
@@ -565,6 +570,7 @@ async function aSess(quiet){
  $("#mk").onclick=async()=>{try{const r=await call("aMark",TOKEN,s.id);toast(`${r.marked} test${r.marked===1?"":"s"} marked: ${r.competent} competent, ${r.marked-r.competent} not yet competent`);aSess(true)}catch(e){toast(e.message)}};
  $$("[data-v]").forEach(b=>b.onclick=()=>go("aRes",{assessor:true,sid:s.id,dl:b.dataset.v}));
  $$("[data-f]").forEach(b=>b.onclick=()=>ask(`Close the test for ${b.dataset.f}? It is submitted with the answers saved so far.`,async()=>{try{await call("aCloseTest",TOKEN,b.dataset.f);aSess(true)}catch(e){toast(e.message)}},"Close test"));
+ $$("[data-rp]").forEach(b=>b.onclick=()=>ask(`Release ${b.dataset.rp} from the phone it is locked to? Only do this after checking the delegate's identity (e.g. their phone battery died). The answers saved so far are kept and the delegate can log in again on another phone.`,async()=>{try{await call("aReleaseDevice",TOKEN,b.dataset.rp);toast(b.dataset.rp+" released – the delegate can log in on another phone");aSess(true)}catch(e){toast(e.message)}},"Release phone"));
  $$("[data-r]").forEach(b=>b.onclick=()=>ask(`Reset ${b.dataset.r}? The registration, answers and result for this login are cleared so the delegate can start again. This cannot be undone.`,async()=>{try{await call("aReset",TOKEN,b.dataset.r);aSess(true)}catch(e){toast(e.message)}},"Reset login"));
  $("#sl").onclick=()=>go("aSlips",{assessor:true,sid:s.id});
  $("#asn").onclick=()=>go("aNames",{assessor:true,sid:s.id});
@@ -737,7 +743,7 @@ let rz=null;wideQ.addEventListener("change",()=>{clearTimeout(rz);rz=setTimeout(
 addEventListener("resize",()=>{const b=$("#tbar");if(b)document.documentElement.style.setProperty("--bar",b.offsetHeight+"px")});
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 const preU=new URLSearchParams(location.search).get("u");
-if(preU){history.replaceState(null,"",location.pathname);go("dLogin");const u=$("#u");if(u){u.value=preU.toUpperCase().slice(0,20);$("#p").focus()}}
+if(preU){history.replaceState(null,"",location.pathname);go("dLogin");const u=$("#u");if(u){u.value=normLogin(preU).slice(0,20);$("#p").focus()}}
 else go(TOKEN?"aDash":"home",{assessor:!!TOKEN});
 }
 </script>

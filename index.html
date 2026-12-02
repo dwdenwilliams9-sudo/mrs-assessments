@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MRS Assessments</title>
+<meta name="description" content="Mines Rescue Services South Africa – electronic written assessments for Rescue Team Members and Surface Fire Responders.">
+<meta name="theme-color" content="#c8102e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MRS Tests">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&family=Great+Vibes&display=swap">
+<style>
+/* VOICE: formal, calm examination room with rescue-service authority
+   IDEA: the official MRS assessment paper and its memo, made electronic
+   PICTURE: the working test – question cards, coded answer bank docked beside them on wide screens
+   COLOUR and TYPE: MRS red, crest yellow, charcoal; Barlow / Barlow Condensed; Arial Black + Great Vibes wordmark
+   LAYOUT: badge header on every page, one centred column for forms, two columns for the test on wide screens */
+:root{color-scheme:light;
+ --bg:#eef0f3;--card:#fff;--ink:#16181b;--mute:#5b626b;--line:#dde1e6;--soft:#f6f7f9;
+ --red:#c8102e;--red2:#a30c25;--yel:#ffcd00;--yel2:#fff4c2;--char:#1c1f24;--ok:#137a3f;--okbg:#e6f4ec;--bad:#b3141f;--badbg:#fdecee;--blue:#1f5fa8;
+ --r:14px;--sh:0 1px 2px rgba(16,24,40,.06),0 6px 18px rgba(16,24,40,.06);
+ --bar:0px}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:90px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,Arial,sans-serif;line-height:1.08;margin:0 0 .35em;text-wrap:balance;letter-spacing:.005em}
+h1{font-size:clamp(28px,5vw,44px)}h2{font-size:clamp(23px,3.4vw,30px)}h3{font-size:20px}
+p{margin:.35em 0 .8em}
+a{color:var(--red2)}
+/* header */
+.top{position:relative;z-index:6;background:#fff;box-shadow:0 4px 0 var(--red),0 6px 0 var(--yel)}
+.top .in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:clamp(10px,2vw,16px);padding:10px max(3vw,14px)}
+.top img{height:clamp(46px,8vw,66px);width:auto;flex:none;display:block}
+.wm{line-height:1;flex:1}
+.wm .a{display:block;font-family:"Arial Black","Archivo Black",Arial,sans-serif;font-weight:900;font-size:clamp(15px,2.7vw,23px)}
+.wm .b{display:block;font-family:"Great Vibes",cursive;font-size:clamp(21px,3.6vw,31px);margin-top:1px}
+.wm .c{display:block;font:600 13px/1.25 Barlow,Arial,sans-serif;color:var(--mute);margin-top:4px}
+.who{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute);text-align:right;line-height:1.25}
+.who b{color:var(--ink);display:block}
+@media(max-width:560px){.wm .c{display:none}.who .nm{display:none}}
+/* layout */
+main{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,36px) max(3vw,14px) 90px}
+.narrow{max-width:760px;margin-inline:auto}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:clamp(16px,2.6vw,28px);margin-bottom:18px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:4px 18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.between{justify-content:space-between}
+.hint{color:var(--mute);font-size:14px}
+.err{color:var(--bad);font-weight:600;min-height:1.4em;margin:8px 0}
+.req{color:var(--red)}
+/* hero */
+.hero{background:var(--char);color:#fff;position:relative;overflow:hidden}
+.hero .in{max-width:1240px;margin:0 auto;padding:clamp(28px,5vw,56px) max(3vw,14px) clamp(80px,10vw,110px);position:relative;z-index:1}
+.hero h1{color:#fff;max-width:16ch}
+.hero p{color:#c9ced6;max-width:60ch;font-size:17px}
+.hero svg.fl{position:absolute;right:-40px;bottom:-30px;width:min(520px,70vw);height:auto;opacity:.18}
+.tiles{max-width:1240px;margin:calc(-1 * clamp(56px,8vw,80px)) auto 0;padding:0 max(3vw,14px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;position:relative;z-index:2}
+.tile{all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border-radius:var(--r);box-shadow:var(--sh);padding:clamp(18px,3vw,28px);display:flex;gap:18px;align-items:flex-start;border:2px solid transparent;transition:border-color .15s,transform .15s}
+.tile:hover{border-color:var(--red)}.tile:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.tile .ic{flex:none;width:58px;height:58px;border-radius:14px;display:grid;place-items:center;background:var(--red);color:#fff}
+.tile .ic.y{background:var(--yel);color:var(--char)}
+.tile h2{margin:2px 0 4px;font-size:26px}.tile p{margin:0;color:var(--mute)}
+/* forms */
+label.f{display:block;font-weight:600;margin:14px 0 5px;font-size:15px}
+input[type=text],input[type=password],input[type=tel],input[type=email],input[type=number],input[type=date],select,textarea{width:100%;font:16px Barlow,Arial,sans-serif;padding:11px 13px;border:1.5px solid #cfd5dc;border-radius:10px;background:#fff;color:var(--ink);min-height:48px;transition:border-color .15s}
+input:hover,select:hover,textarea:hover{border-color:#9aa3ad}
+textarea{min-height:96px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px var(--yel)}
+button,.btn{font:600 16px Barlow,Arial,sans-serif;min-height:46px;padding:10px 20px;border-radius:10px;border:1.5px solid #c3cad2;background:#fff;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:background .15s,border-color .15s}
+button:hover{border-color:var(--ink)}
+button:focus-visible,.btn:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+button.pri{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 2px 0 var(--red2)}
+button.pri:hover{background:var(--red2);border-color:var(--red2)}
+button.dark{background:var(--char);border-color:var(--char);color:#fff}
+button.big{font-size:19px;min-height:56px;padding:12px 28px}
+button.sm{min-height:38px;padding:6px 13px;font-size:14px}
+button.link{border:0;background:none;padding:6px 4px;min-height:38px;color:var(--mute);text-decoration:underline}
+button:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.wide{width:100%}
+.check{display:flex;gap:14px;align-items:flex-start;background:var(--soft);border:1.5px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:18px;cursor:pointer}
+.check input{width:24px;height:24px;flex:none;margin:1px 0 0;accent-color:var(--red)}
+.check span{font-size:15px}
+.check:has(input:checked){border-color:var(--ok);background:var(--okbg)}
+/* test */
+.tbar{position:sticky;top:0;z-index:5;background:var(--char);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+.tbar .in{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px max(3vw,14px)}
+.clock{display:inline-flex;align-items:center;gap:7px;font:700 22px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;background:rgba(255,255,255,.1);border-radius:999px;padding:3px 14px 3px 10px}
+.clock.low{background:var(--yel);color:var(--char)}
+.tabs{display:flex;gap:6px;flex:1;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;min-height:40px;padding:4px 12px;font-size:15px;background:transparent;border-color:rgba(255,255,255,.25);color:#fff}
+.tabs button small{opacity:.75;font-weight:500;margin-left:4px}
+.tabs button.on{background:var(--yel);color:var(--char);border-color:var(--yel)}
+.tabs button.done small{opacity:1}
+.sv{font-size:13px;color:#b9c0c9;white-space:nowrap;margin-left:auto}
+@media(max-width:700px){.tbar .in{gap:8px}.tabs{order:5;flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr))}.tabs button{padding:4px 6px;font-size:14px}.tabs .lb{display:none}.clock{font-size:20px}}
+.tprog{height:4px;background:rgba(255,255,255,.15)}.tprog i{display:block;height:100%;background:var(--yel);transition:width .3s}
+.tgrid{display:grid;gap:18px;align-items:start}
+@media(min-width:1024px){.tgrid{grid-template-columns:minmax(0,1fr) minmax(320px,400px)}.bankp{position:sticky;top:calc(var(--bar) + 14px);max-height:calc(100vh - var(--bar) - 28px);overflow:auto;order:2}}
+.bankp{background:var(--card);border-radius:var(--r);box-shadow:var(--sh)}
+.bankp summary{list-style:none;cursor:pointer;padding:14px 18px;font:700 19px "Barlow Condensed",sans-serif;display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;background:var(--card);z-index:1;border-radius:var(--r) var(--r) 0 0}
+.bankp summary::-webkit-details-marker{display:none}
+.bankp summary span{font:500 14px Barlow,sans-serif;color:var(--mute);white-space:nowrap;margin-left:auto}
+.bankp summary::after{content:"";width:10px;height:10px;border-right:2.5px solid var(--ink);border-bottom:2.5px solid var(--ink);transform:rotate(45deg);margin-top:-4px;flex:none;transition:transform .2s}
+.bankp[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+.bankp .tip{margin:0 18px 8px;font-size:14px;color:var(--mute)}
+.bank{display:grid;gap:7px;padding:0 12px 14px}
+@media(max-width:1023px){.bank{grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))}}
+.bk{all:unset;box-sizing:border-box;display:flex;gap:10px;align-items:flex-start;background:var(--soft);border:1.5px solid transparent;border-radius:10px;padding:9px 11px;font-size:15px;line-height:1.35;font-weight:500;width:100%}
+.bk b{font:700 17px/1.25 "Barlow Condensed",sans-serif;background:var(--char);color:#fff;border-radius:6px;padding:1px 8px;flex:none;min-width:44px;text-align:center}
+.bk.pick{cursor:pointer}.bk.pick:hover{border-color:var(--red);background:#fff}.bk.pick:focus-visible{outline:3px solid var(--yel)}
+.bk.used b{background:#8a929b}
+.armed .bk.pick{background:#fff;border-color:var(--line)}
+.qs{display:grid;gap:14px}
+.qc{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:clamp(14px,2.2vw,22px);display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
+.qn{grid-row:span 2;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:700 17px "Barlow Condensed",sans-serif;background:var(--soft);color:var(--red);border:2px solid var(--red)}
+.qn.sm{font-size:14px;width:auto;min-width:44px;height:30px;border-radius:999px;padding:0 9px}
+.qc.ans .qn{background:var(--red);color:#fff}
+.qt{font-weight:500;font-size:17px}
+.qt .hint{font-weight:400;white-space:nowrap}
+@media(max-width:520px){.qc{grid-template-columns:minmax(0,1fr)}.qn{grid-row:auto;justify-self:start}}
+.slots{display:grid;gap:8px;margin-top:8px}
+.slot{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:52px;border:2px dashed #b9c1ca;border-radius:10px;padding:8px 12px;color:var(--mute);font-weight:600;background:#fff;width:100%}
+.slot:hover{border-color:var(--ink);color:var(--ink)}
+.slot:focus-visible{outline:3px solid var(--yel)}
+.slot.f{border-style:solid;border-color:var(--ink);color:var(--ink);font-weight:500;background:var(--yel2)}
+.slot b{font:700 19px "Barlow Condensed",sans-serif;background:var(--yel);color:var(--char);border-radius:6px;padding:1px 9px;min-width:48px;text-align:center;flex:none;border:1.5px solid var(--char)}
+.slot .ph{display:inline-grid;place-items:center;width:48px;height:28px;border:1.5px dashed #b9c1ca;border-radius:6px;flex:none;font-size:13px}
+.slot.on{border-style:solid;border-color:var(--red);box-shadow:0 0 0 3px rgba(200,16,46,.18);color:var(--red)}
+.slot .x{margin-left:auto;flex:none;font-size:13px;color:var(--mute);text-decoration:underline}
+.scen{background:var(--char);color:#fff;border-radius:var(--r);padding:clamp(16px,2.4vw,24px);box-shadow:var(--sh)}
+.scen h3{color:var(--yel)}.scen p{margin:0;color:#e6e9ed;font-size:17px}
+.tf{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;max-width:360px}
+.tf button{min-height:50px}
+.tf button.on{background:var(--char);border-color:var(--char);color:#fff}
+.secnav{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:20px}
+.intro-sec{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;margin:14px 0}
+.intro-sec div{background:var(--soft);border-radius:12px;padding:12px 14px}
+.intro-sec b{display:block;font:700 26px "Barlow Condensed",sans-serif}
+/* sheet */
+.ov{position:fixed;inset:0;background:rgba(12,14,18,.6);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:min(860px,100%);max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:0 0 22px;box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+.sheet .sh{position:sticky;top:0;background:#fff;padding:16px max(3vw,16px) 10px;border-bottom:1px solid var(--line);z-index:1}
+.sheet .bd{padding:12px max(3vw,16px) 0}
+.sheet .bank{padding:0;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
+@media(min-width:700px){.ov{align-items:center;padding:20px}.sheet{border-radius:18px}}
+/* assessor */
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px}
+.kpi div{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--mute)}
+.kpi b{display:block;font:700 clamp(26px,4vw,34px)/1.1 "Barlow Condensed",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.scards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px}
+.sc{all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border-radius:var(--r);box-shadow:var(--sh);padding:18px 20px;display:flex;flex-direction:column;gap:8px;border-top:5px solid var(--red)}
+.sc.sfr{border-top-color:#e0701b}
+.sc:hover{box-shadow:0 2px 4px rgba(16,24,40,.08),0 12px 26px rgba(16,24,40,.12)}.sc:focus-visible{outline:3px solid var(--yel)}
+.sc h3{margin:0}.sc .meta{font-size:14px;color:var(--mute)}
+.meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden;display:flex}.meter i{display:block;height:100%}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:10px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font:600 14px "Barlow Condensed",sans-serif;color:var(--mute);letter-spacing:.02em}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody tr:hover{background:var(--soft)}
+.scroll{overflow-x:auto}
+.pill{display:inline-block;padding:3px 11px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap;background:var(--soft);color:var(--mute);border:1px solid var(--line)}
+.pill.submitted{background:var(--yel);color:var(--char);border-color:var(--yel)}
+.pill.writing{background:#e5eefa;color:var(--blue);border-color:#c5d7f0}
+.pill.registered{background:#fff;color:var(--ink)}
+.pill.competent{background:var(--ok);color:#fff;border-color:var(--ok)}
+.pill.nyc{background:var(--bad);color:#fff;border-color:var(--bad)}
+.markbox{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;background:var(--char);color:#fff;border-radius:var(--r);padding:18px 22px;margin-bottom:18px}
+.markbox p{margin:0;color:#c9ced6}.markbox b{color:#fff}
+.slips{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px}
+.slip{border:2px dashed #aab2bb;border-radius:12px;padding:14px 16px;background:#fff;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center}
+.slip img{height:44px;grid-row:span 3}
+.slip .l{font:700 24px "Barlow Condensed",sans-serif;letter-spacing:.05em}
+.res-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px 24px;align-items:center}
+@media(max-width:700px){.res-head{grid-template-columns:auto minmax(0,1fr)}.res-head .stamp{grid-column:1/-1;justify-self:start}}
+.donut{width:118px;height:118px}
+.stamp{display:inline-block;border:4px solid currentColor;padding:6px 16px;font:700 clamp(20px,3vw,26px) "Barlow Condensed",sans-serif;transform:rotate(-3deg);border-radius:8px;white-space:nowrap}
+.stamp.ok{color:var(--ok)}.stamp.no{color:var(--bad)}
+.secbars{display:grid;gap:10px;margin-top:6px}
+.secbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;font-size:15px}
+.secbar .meter{grid-column:1/-1}
+.mk{font-weight:700;white-space:nowrap}.mk.ok{color:var(--ok)}.mk.no{color:var(--bad)}
+.ga{display:block;margin:2px 0}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--char);color:#fff;padding:13px 22px;border-radius:12px;z-index:30;font-weight:600;max-width:92vw;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.busy{position:fixed;top:0;left:0;right:0;height:3px;z-index:40;background:linear-gradient(90deg,var(--red),var(--yel),var(--red));background-size:200% 100%;display:none}
+.busy.on{display:block}
+.empty{text-align:center;padding:40px 20px}
+.warn{background:var(--yel2);border:1px solid var(--yel);padding:10px 14px;border-radius:10px;font-weight:600}
+.empty svg{color:var(--line)}
+@media(max-width:640px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding:12px 0;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-size:13px}.stack td:empty{display:none}.stack td.n{text-align:start}}
+@media print{@page{size:A4;margin:12mm}.noprint,.tbar,.toast,.busy{display:none!important}body{background:#fff}main{padding:0;max-width:none}.card{box-shadow:none;border:1px solid #ccc;break-inside:avoid-page;padding:12px 14px;margin-bottom:10px}.top{box-shadow:0 3px 0 #c8102e}.slip{break-inside:avoid}tr{break-inside:avoid}.stack thead{display:table-header-group}}
+@media(prefers-reduced-motion:no-preference){.toast{animation:up .25s ease-out}@keyframes up{from{opacity:0;transform:translate(-50%,10px)}}.busy.on{animation:bz 1s linear infinite}@keyframes bz{to{background-position:-200% 0}}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="busy" id="busy"></div>
+<header class="top"><div class="in" id="top"></div></header>
+<div id="pre"></div>
+<main id="app"><p>Loading…</p></main>
+<div id="ovl"></div>
+<script src="config.js"></script>
+<script>
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+{
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtDT=t=>t?new Date(t).toLocaleString("en-ZA",{dateStyle:"medium",timeStyle:"short"}):"";
+const wideQ=matchMedia("(min-width:1024px)");
+let busyN=0;const busy=d=>{busyN=Math.max(0,busyN+d);$("#busy").classList.toggle("on",busyN>0)};
+const IMG={MRS:"assets/mrs-badge.png",SFR:"assets/sfr-badge.png"};
+const API=(window.MRS_CONFIG&&window.MRS_CONFIG.apiUrl||"").trim();
+/* every request goes to the Google Apps Script web app (the Google Sheet). text/plain avoids a CORS pre-flight. */
+async function call(fn,...args){
+ if(!API)throw new Error("The app is not connected to its Google Sheet yet (config.js).");
+ busy(1);
+ try{
+  let r;try{r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args}),redirect:"follow"})}
+  catch(e){throw new Error("No connection to the server. Check the internet connection and try again.")}
+  let j;try{j=await r.json()}catch(e){throw new Error("The server sent an unexpected reply. Check that the Apps Script deployment allows access for Anyone.")}
+  if(!j.ok){if(j.error==="AUTH"){TOKEN=null;ss("tok",null);go("aLogin");toast("Your assessor session expired – log in again.");throw new Error("AUTH")}throw new Error(j.error||"Request failed.")}
+  return j.data;
+ }finally{busy(-1)}
+}
+const toast=m=>{const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),3800)};
+const ss=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem("mrs."+k);if(v===null)sessionStorage.removeItem("mrs."+k);else sessionStorage.setItem("mrs."+k,v)}catch(e){return null}};
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem("mrs."+k);if(v===null)localStorage.removeItem("mrs."+k);else localStorage.setItem("mrs."+k,v)}catch(e){return null}};
+const I={
+ clock:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+ user:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11a7 7 0 0 1 14 0"/><path d="M3.5 11h17"/><path d="M12 4v3"/><path d="M7 11v1a5 5 0 0 0 10 0v-1"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>',
+ clip:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 12l2 2 4-4"/><path d="M9 17h6"/></svg>',
+ empty:'<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+ dl:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
+ sheet:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/></svg>',
+ print:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>'
+};
+const FLAME='<svg class="fl" viewBox="0 0 200 200" aria-hidden="true"><path fill="#ffcd00" d="M100 190c-44 0-70-28-70-66 0-30 18-48 30-70 4 18 10 26 20 32-2-30 10-58 34-76-4 30 6 48 22 64 14 14 34 32 34 56 0 36-28 60-70 60z"/><path fill="#c8102e" d="M100 190c-24 0-40-16-40-38 0-18 12-30 20-44 2 12 8 18 14 22 0-16 6-30 18-40-2 18 6 28 14 38 8 10 14 20 14 30 0 18-16 32-40 32z"/></svg>';
+
+/* ---------- state ---------- */
+let instEv=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();instEv=e;if(V.view==="home")home()});
+let V={view:"home"},TOKEN=ss("tok"),D=null,timerH=null,pollH=null;
+function go(view,extra){V=Object.assign({view},extra||{});clearInterval(timerH);clearInterval(pollH);$("#ovl").innerHTML="";$("#pre").innerHTML="";render();window.scrollTo(0,0)}
+function header(badge,sub,who){
+ const b=badge==="SFR"?"SFR":"MRS";
+ const wm=b==="SFR"?`<span class="a">Surface Fire Responder</span><span class="c">Mines Rescue Surface Fire Responder (Pty) Ltd${sub?" · "+esc(sub):""}</span>`
+  :`<span class="a">Mines Rescue Services</span><span class="b">South Africa</span>${sub?`<span class="c">${esc(sub)}</span>`:""}`;
+ $("#top").innerHTML=`<img src="${IMG[b]}" alt="${b==="SFR"?"Surface Fire Responder badge":"Mines Rescue Services badge"}"><div class="wm">${wm}</div>${who?`<div class="who"><span class="nm">${who}</span><button class="sm noprint" id="lo">Log out</button></div>`:""}`;
+ const lo=$("#lo");if(lo)lo.onclick=async()=>{if(V.view==="dTest")await flush();if(V.assessor){TOKEN=null;ss("tok",null)}D=null;go("home")};
+}
+function render(){if(!API&&V.view!=="home")return notReady();({home,dLogin,dReg,dIntro,dTest,dDone,aLogin,aDash,aNew,aSess,aSlips,aRes,aCourses}[V.view]||home)()}
+const loading=t=>{$("#app").innerHTML=`<div class="card narrow empty"><p class="hint">${esc(t||"Loading…")}</p></div>`};
+const fail=e=>{if(e.message!=="AUTH")$("#app").innerHTML=`<div class="card narrow"><h2>Something went wrong</h2><p>${esc(e.message)}</p><button class="pri" id="rt">Try again</button> <button id="hm">Home</button></div>`,$("#rt")&&($("#rt").onclick=render),$("#hm")&&($("#hm").onclick=()=>go("home"))};
+function ask(msg,yes,label){$("#ovl").innerHTML=`<div class="ov"><div class="sheet" role="dialog" aria-modal="true" style="max-width:560px"><div class="bd" style="padding-top:22px"><p style="font-size:18px">${esc(msg)}</p><div class="row"><button class="pri" id="y">${esc(label||"Yes")}</button><button id="n">Cancel</button></div></div></div></div>`;$("#n").onclick=()=>$("#ovl").innerHTML="";$("#y").onclick=()=>{$("#ovl").innerHTML="";yes()}}
+
+function notReady(){header("MRS","Set-up needed");$("#app").innerHTML=`<div class="card narrow"><h2>Almost ready</h2><p>This app is not yet connected to its Google Sheet. The administrator must paste the Apps Script web app URL into <code>config.js</code> in the GitHub repository (see README).</p><button id="hm">Home</button></div>`;$("#hm").onclick=()=>go("home")}
+/* ---------- home ---------- */
+function home(){
+ header("MRS","Electronic Assessments");
+ $("#pre").innerHTML=`<section class="hero"><div class="in"><h1>Electronic written assessments</h1><p>Rescue Team Members write their course assessments here on any phone, tablet or computer. Results go straight to the assessor for instant marking.</p></div>${FLAME}</section>
+ <div class="tiles"><button class="tile" id="hd"><span class="ic">${I.user}</span><span><h2>I am a delegate</h2><p>Log in with the login and PIN on your slip, register and write your test.</p></span></button>
+ <button class="tile" id="ha"><span class="ic y">${I.clip}</span><span><h2>I am the assessor</h2><p>Create sessions, issue logins, mark tests with one button and print result sheets.</p></span></button></div>`;
+ $("#app").innerHTML=`<div class="row" style="justify-content:center;margin-top:8px">${instEv?'<button id="inst">'+I.dl+' Install the MRS Tests app on this device</button>':""}</div>${API?"":'<p class="hint" style="text-align:center">Not yet connected to the Google Sheet – see README.</p>'}`;
+ if($("#inst"))$("#inst").onclick=async()=>{instEv.prompt();try{await instEv.userChoice}catch(e){}instEv=null;home()};
+ $("#hd").onclick=()=>go("dLogin");$("#ha").onclick=()=>go(TOKEN?"aDash":"aLogin",{assessor:!!TOKEN});
+}
+
+/* ---------- delegate ---------- */
+function dWho(){return D&&D.profile?`<b>${esc(D.profile.name+" "+D.profile.surname)}</b>${esc(D.login)}`:esc(D?D.login:"")}
+function dLogin(){
+ header("MRS","Delegate login");
+ $("#app").innerHTML=`<div class="card narrow" style="max-width:480px"><h2>Delegate login</h2><p class="hint">Use the login and PIN on the slip your assessor gave you.</p>
+ <form id="f" novalidate><label class="f" for="u">Login</label><input type="text" id="u" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. HAR-4821">
+ <label class="f" for="p">PIN</label><input type="password" id="p" inputmode="numeric" autocomplete="off">
+ <p class="err" id="e" role="alert"></p><button class="pri big wide">Log in</button></form><p style="text-align:center;margin:12px 0 0"><button class="link" id="bk">Back</button></p></div>`;
+ $("#bk").onclick=()=>go("home");$("#u").focus();
+ $("#f").onsubmit=async ev=>{ev.preventDefault();$("#e").textContent="";const u=$("#u").value.trim().toUpperCase(),p=$("#p").value.trim();
+  if(!u||!p){$("#e").textContent="Enter your login and PIN.";return}
+  try{const st=await call("dLogin",u,p);D=Object.assign(st,{pin:p,offset:st.now-Date.now()});
+   /* answers kept on this device that may not have reached the server (e.g. lost signal) */
+   const bk=ls("ans."+st.login);if(bk&&st.startedAt&&!st.submittedAt){try{D.answers=JSON.parse(bk);dirty=true;setTimeout(flush,500)}catch(x){}}
+   dRoute()}catch(e){$("#e").textContent=e.message}};
+}
+function dRoute(){go(D.submittedAt?"dDone":!D.profile?"dReg":D.startedAt?"dTest":"dIntro",{si:0})}
+function dReg(){
+ const c=D.course;header(c.badge,c.title,dWho());const p=D.profile||{};
+ $("#app").innerHTML=`<div class="card narrow"><h2>Delegate registration</h2><p class="hint">${esc(c.title)} · ${esc(D.session.name)}. Fields marked <span class="req">*</span> are required.</p>
+ <form id="f" novalidate><div class="grid2">
+ <div><label class="f" for="nm">Name <span class="req">*</span></label><input type="text" id="nm" value="${esc(p.name)}" autocomplete="given-name"></div>
+ <div><label class="f" for="sn">Surname <span class="req">*</span></label><input type="text" id="sn" value="${esc(p.surname)}" autocomplete="family-name"></div>
+ <div><label class="f" for="mn">Mine <span class="req">*</span></label><input type="text" id="mn" value="${esc(p.mine)}"></div>
+ <div><label class="f" for="tm">Team name <span class="req">*</span></label><input type="text" id="tm" value="${esc(p.team)}"></div>
+ <div><label class="f" for="cl">Cellphone number <span class="req">*</span></label><input type="tel" id="cl" value="${esc(p.cell)}" placeholder="082 123 4567" autocomplete="tel"></div>
+ <div><label class="f" for="em">Email address <span class="hint">(optional)</span></label><input type="email" id="em" value="${esc(p.email)}" autocomplete="email"></div></div>
+ <label class="check" for="ck"><input type="checkbox" id="ck"><span>I agree to comply with the rules, procedures and policies of Mines Rescue Services, and I confirm that the personal information above is provided willingly, for training, assessment and record-keeping purposes, in terms of the Protection of Personal Information Act 4 of 2013 (POPIA). <span class="req">*</span></span></label>
+ <p class="err" id="e" role="alert"></p><button class="pri big wide">Save and continue</button></form></div>`;
+ $("#f").onsubmit=async ev=>{ev.preventDefault();$("#e").textContent="";
+  const v={name:$("#nm").value,surname:$("#sn").value,mine:$("#mn").value,team:$("#tm").value,cell:$("#cl").value,email:$("#em").value,consent:$("#ck").checked};
+  if(!v.consent){$("#e").textContent="You must tick the declaration to continue.";return}
+  try{const st=await call("dRegister",D.login,D.pin,v);D=Object.assign(st,{pin:D.pin});go("dIntro")}catch(e){$("#e").textContent=e.message}};
+}
+function dIntro(){
+ const c=D.course;header(c.badge,c.title,dWho());
+ $("#app").innerHTML=`<div class="narrow"><h1>${esc(c.title)}</h1><p><b>${esc(c.assessment)}</b> · ${esc(D.session.name)}${c.reference?` · Reference: ${esc(c.reference)}`:""}</p>
+ <div class="intro-sec"><div><b>${c.timeMins} min</b>Time allowed</div><div><b>${c.max}</b>Total marks</div>${c.sections.map(s=>`<div><b>${s.max}</b>Section ${esc(s.id)} · ${s.items.length} questions</div>`).join("")}</div>
+ <div class="card"><h3>How the monkey puzzles work</h3><p>Each puzzle section has an <b>answer bank</b> of coded statements. Select an answer block under a question, then choose the statement you believe is correct. The bank holds more statements than you need, and many are close to the right answer, so read carefully. Your codes are unique to you.</p>
+ <p>Your answers save automatically. When the time runs out, your test is submitted as it stands. You cannot change answers after you submit.</p>
+ <label class="check" for="ck"><input type="checkbox" id="ck"><span>I agree to the processes of the assessment and confirm that the assessment process has been explained to me.</span></label>
+ <p class="err" id="e" role="alert"></p><button class="pri big wide" id="st">Start the test – the ${c.timeMins}-minute timer begins</button></div></div>`;
+ $("#st").onclick=async()=>{if(!$("#ck").checked){$("#e").textContent="Tick the declaration to start.";return}
+  try{const st=await call("dStart",D.login,D.pin);D=Object.assign(st,{pin:D.pin,offset:st.now-Date.now()});go("dTest",{si:0})}catch(e){$("#e").textContent=e.message}};
+}
+/* answers & autosave */
+let dirty=false,saveT=null,saving=false,saveState="Saved";
+const bkKey=()=>"ans."+D.login;
+function setSv(t){saveState=t;const el=$("#sv");if(el)el.textContent=t}
+function touch(){dirty=true;ls(bkKey(),JSON.stringify(D.answers));setSv("Saving…");clearTimeout(saveT);saveT=setTimeout(flush,2500)}
+async function flush(){
+ clearTimeout(saveT);if(!D||!dirty||saving)return;saving=true;dirty=false;
+ try{const r=await call("dSave",D.login,D.pin,D.answers);D.offset=r.now-Date.now();setSv("All answers saved");if(r.submitted){D.submittedAt=Date.now();go("dDone")}}
+ catch(e){dirty=true;setSv("Not saved – retrying");saveT=setTimeout(flush,6000)}
+ finally{saving=false}
+}
+function counts(sec){const A=D.answers[sec.id]||{};let a=0,t=0;sec.items.forEach((it,i)=>{if(it.tf){t++;if(typeof A[i]==="boolean")a++}else{t+=it.slots;a+=(A[i]||[]).filter(Boolean).length}});return{a,t}}
+function dTest(){
+ if(D.submittedAt)return go("dDone");
+ const c=D.course,si=V.si||0,sec=c.sections[si];D.answers=D.answers||{};D.answers[sec.id]=D.answers[sec.id]||{};const A=D.answers[sec.id];
+ header(c.badge,c.title,dWho());clearInterval(timerH);
+ const all=c.sections.reduce((o,s)=>{const k=counts(s);o.a+=k.a;o.t+=k.t;return o},{a:0,t:0});
+ $("#pre").innerHTML=`<div class="tbar noprint" id="tbar"><div class="in"><span class="clock" id="tm">${I.clock}<span>--:--</span></span><div class="tabs" role="tablist">${c.sections.map((s,i)=>{const k=counts(s);return `<button role="tab" aria-selected="${i===si}" data-s="${i}" class="${i===si?"on":""} ${k.a===k.t?"done":""}"><span class="lb">Section </span>${esc(s.id)}<small>${k.a}/${k.t}</small></button>`}).join("")}</div><span class="sv" id="sv">${esc(saveState)}</span><button class="sm pri" id="sb">Submit</button></div><div class="tprog"><i style="width:${all.t?all.a/all.t*100:0}%"></i></div></div>`;
+ document.documentElement.style.setProperty("--bar",$("#tbar").offsetHeight+"px");
+ let html=`<h2>${esc(sec.title)}</h2><p class="hint" style="max-width:75ch">${esc(sec.instructions)}</p><div class="tgrid">`;
+ const txt={};(sec.bank||[]).forEach(b=>txt[b.c]=b.t);
+ if(sec.bank&&sec.bank.length){
+  const used=new Set(Object.values(A).flat().filter(Boolean));
+  html+=`<details class="bankp" id="bp" ${wideQ.matches?"open":""}><summary>Answer bank – Section ${esc(sec.id)}<span>${sec.bank.length} statements</span></summary>${wideQ.matches?`<p class="tip">Select an answer block on the left, then click a statement here.</p>`:""}<div class="bank">${sec.bank.map(b=>wideQ.matches?`<button class="bk pick ${used.has(b.c)?"used":""}" data-c="${esc(b.c)}"><b>${esc(b.c)}</b><span>${esc(b.t)}</span></button>`:`<div class="bk"><b>${esc(b.c)}</b><span>${esc(b.t)}</span></div>`).join("")}</div></details>`;
+ }
+ html+=`<div class="qs">`;
+ sec.items.forEach((it,i)=>{
+  if(it.group){const [h,t]=it.group.split("|");html+=`<div class="scen"><h3>${esc(h)}</h3><p>${esc(t||"")}</p></div>`}
+  const long=String(it.n).length>3;
+  const mk=`<span class="hint">(${it.marks} mark${it.marks===1?"":"s"}${!it.tf&&it.slots>1?` · ${it.slots} answers`:""})</span>`;
+  if(!it.tf){
+   const cur=A[i]||[],full=cur.filter(Boolean).length===it.slots;
+   html+=`<div class="qc ${full?"ans":""}"><span class="qn ${long?"sm":""}">${esc(it.n)}</span><div class="qt">${esc(it.q)} ${mk}</div><div class="slots">${Array.from({length:it.slots},(_,k)=>{const v=cur[k];const on=V.arm&&V.arm[0]===i&&V.arm[1]===k;return v?`<button class="slot f ${on?"on":""}" data-i="${i}" data-k="${k}" aria-label="Answer ${k+1}: ${esc(v)}"><b>${esc(v)}</b><span>${esc(txt[v])}</span><span class="x" data-clr="1">Clear</span></button>`:`<button class="slot ${on?"on":""}" data-i="${i}" data-k="${k}"><span class="ph">?</span>${on?"Now click a statement in the answer bank":it.slots>1?`Choose answer ${k+1}`:"Choose your answer"}</button>`}).join("")}</div></div>`;
+  }else{
+   html+=`<div class="qc ${typeof A[i]==="boolean"?"ans":""}"><span class="qn ${long?"sm":""}">${esc(it.n)}</span><div class="qt">${esc(it.q)} ${mk}</div><div class="tf" role="group" aria-label="True or false"><button data-i="${i}" data-v="1" class="${A[i]===true?"on":""}" aria-pressed="${A[i]===true}">True</button><button data-i="${i}" data-v="0" class="${A[i]===false?"on":""}" aria-pressed="${A[i]===false}">False</button></div></div>`;
+  }
+ });
+ html+=`</div></div><div class="secnav noprint">${si>0?`<button id="pv">← Section ${esc(c.sections[si-1].id)}</button>`:"<span></span>"}${si<c.sections.length-1?`<button class="pri" id="nx">Next: Section ${esc(c.sections[si+1].id)} →</button>`:`<button class="pri big" id="sb2">Review and submit</button>`}</div>`;
+ $("#app").innerHTML=html;
+ const keep=()=>{const y=scrollY;dTest();scrollTo(0,y)};
+ $$(".tabs button").forEach(b=>b.onclick=()=>{flush();go("dTest",{si:+b.dataset.s})});
+ if($("#pv"))$("#pv").onclick=()=>{flush();go("dTest",{si:si-1})};
+ if($("#nx"))$("#nx").onclick=()=>{flush();go("dTest",{si:si+1})};
+ $("#sb").onclick=confirmSubmit;if($("#sb2"))$("#sb2").onclick=confirmSubmit;
+ $$(".tf button").forEach(b=>b.onclick=()=>{A[b.dataset.i]=b.dataset.v==="1";touch();keep()});
+ {
+  $$(".slot").forEach(b=>b.onclick=ev=>{const i=+b.dataset.i,k=+b.dataset.k;
+   if(ev.target.dataset.clr){const cur=(A[i]||[]).slice();cur[k]=null;A[i]=cur;V.arm=null;touch();keep();return}
+   if(wideQ.matches){V.arm=[i,k];keep()}else pick(sec,i,k)});
+  $$(".bk.pick").forEach(b=>b.onclick=()=>{if(!V.arm){toast("First select the answer block you want to fill.");return}
+   const [i,k]=V.arm;const cur=(A[i]||[]).slice();cur[k]=b.dataset.c;A[i]=cur;
+   /* move to the next empty block */
+   let nx=null;for(let q=0;q<sec.items.length&&!nx;q++)if(!sec.items[q].tf)for(let s=0;s<sec.items[q].slots;s++){const v=(A[q]||[])[s];if(!v&&!(q===i&&s===k)){if(q>i||(q===i&&s>k)){nx=[q,s];break}}}
+   V.arm=nx;touch();keep();
+   if(nx){const el=document.querySelector(`.slot[data-i="${nx[0]}"][data-k="${nx[1]}"]`);el&&el.getBoundingClientRect().bottom>innerHeight&&el.scrollIntoView({block:"center",behavior:"smooth"})}});
+ }
+ const tick=()=>{const left=D.deadline-(Date.now()+(D.offset||0)),el=$("#tm span");if(!el)return;
+  if(left<=0){clearInterval(timerH);submit(true);return}
+  const m=Math.floor(left/60000),s=Math.floor(left%60000/1000);el.textContent=`${m}:${String(s).padStart(2,"0")}`;$("#tm").classList.toggle("low",left<5*60000)};
+ tick();timerH=setInterval(tick,1000);
+}
+function pick(sec,i,k){
+ const A=D.answers[sec.id],it=sec.items[i],cur=(A[i]||[])[k];
+ $("#ovl").innerHTML=`<div class="ov" id="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="Choose an answer"><div class="sh"><div class="row between"><h3 style="margin:0">Question ${esc(it.n)}${it.slots>1?` · answer ${k+1} of ${it.slots}`:""}</h3><div class="row"><button class="sm" id="clr" ${cur?"":"disabled"}>Clear</button><button class="sm dark" id="cx">Close</button></div></div><p style="margin:8px 0 0">${esc(it.q)}</p></div><div class="bd"><div class="bank">${sec.bank.map(b=>`<button class="bk pick ${b.c===cur?"used":""}" data-c="${esc(b.c)}"><b>${esc(b.c)}</b><span>${esc(b.t)}</span></button>`).join("")}</div></div></div></div>`;
+ const close=()=>{$("#ovl").innerHTML=""};
+ $("#cx").onclick=close;$("#ov").onclick=e=>{if(e.target.id==="ov")close()};
+ const set=v=>{const c=(A[i]||[]).slice();c[k]=v;A[i]=c;touch();close();const y=scrollY;dTest();scrollTo(0,y)};
+ $("#clr").onclick=()=>set(null);
+ $$(".sheet .bk").forEach(b=>b.onclick=()=>set(b.dataset.c));
+}
+function confirmSubmit(){
+ const left=D.course.sections.reduce((n,s)=>{const k=counts(s);return n+k.t-k.a},0);
+ const per=D.course.sections.map(s=>{const k=counts(s);return `<div><b>${k.a}/${k.t}</b>Section ${esc(s.id)}</div>`}).join("");
+ $("#ovl").innerHTML=`<div class="ov"><div class="sheet" role="dialog" aria-modal="true" style="max-width:600px"><div class="bd" style="padding-top:22px"><h2>Submit your test?</h2><div class="kpi" style="margin-bottom:14px">${per}</div><p>${left?`<b>${left} answer block${left>1?"s are":" is"} still empty.</b> `:"All answer blocks are filled. "}You cannot change your answers after you submit.</p><div class="row"><button class="pri big" id="y">Yes, submit my test</button><button id="n">Go back</button></div></div></div></div>`;
+ $("#n").onclick=()=>$("#ovl").innerHTML="";$("#y").onclick=()=>{$("#ovl").innerHTML="";submit(false)};
+}
+async function submit(auto){
+ clearTimeout(saveT);clearInterval(timerH);loading("Submitting your test…");
+ for(let t=0;t<4;t++){try{const st=await call("dSubmit",D.login,D.pin,D.answers,!!auto);D=Object.assign(st,{pin:D.pin});ls(bkKey(),null);dirty=false;return go("dDone")}catch(e){await new Promise(r=>setTimeout(r,2500))}}
+ $("#app").innerHTML=`<div class="card narrow"><h2>Could not reach the server</h2><p>Your answers are kept on this device. Check the internet connection and try again.</p><button class="pri big" id="rt">Try again</button></div>`;$("#rt").onclick=()=>submit(auto);
+}
+function dDone(){
+ const c=D.course;header(c.badge,c.title,dWho());
+ $("#app").innerHTML=`<div class="card narrow empty"><svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="#137a3f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M7 12.5l3.2 3L17 9"/></svg><h1 style="margin-top:10px">Test submitted</h1><p>Thank you${D.profile?", "+esc(D.profile.name):""}. Your ${esc(c.title)} assessment was submitted on ${fmtDT(D.submittedAt)}${D.auto?" when the time ran out":""}.</p><p>Your assessor will mark the test and give you your result and feedback.</p><button class="pri big" id="ok">Finish</button></div>`;
+ $("#ok").onclick=()=>{D=null;go("home")};
+}
+
+/* ---------- assessor ---------- */
+const AW="<b>Assessor</b>";
+async function aLogin(){
+ header("MRS","Assessor");loading();
+ let st;try{st=await call("aStatus")}catch(e){return fail(e)}
+ const setup=st.needPassword;
+ $("#app").innerHTML=`<div class="card narrow" style="max-width:480px"><h2>${setup?"Create the assessor password":"Assessor login"}</h2>${setup?'<p class="hint">No assessor password has been set yet. Choose one that delegates will not guess (at least 6 characters).</p>':""}
+ <form id="f" novalidate><label class="f" for="p">Password</label><input type="password" id="p" autocomplete="${setup?"new-password":"current-password"}">${setup?'<label class="f" for="p2">Repeat password</label><input type="password" id="p2" autocomplete="new-password">':""}
+ <p class="err" id="e" role="alert"></p><button class="pri big wide">${setup?"Save password":"Log in"}</button></form><p style="text-align:center;margin:12px 0 0"><button class="link" id="bk">Back</button></p></div>`;
+ $("#bk").onclick=()=>go("home");$("#p").focus();
+ $("#f").onsubmit=async ev=>{ev.preventDefault();$("#e").textContent="";const p=$("#p").value;
+  try{if(setup){if(p.length<6)throw new Error("Use at least 6 characters.");if(p!==$("#p2").value)throw new Error("The passwords do not match.");TOKEN=await call("aSetPassword",p)}else TOKEN=await call("aLogin",p);
+   ss("tok",TOKEN);go("aDash",{assessor:true})}catch(e){$("#e").textContent=e.message}};
+}
+async function aDash(){
+ header("MRS","Assessor dashboard",AW);loading();
+ let list,info;try{[list,info]=await Promise.all([call("aSessions",TOKEN),call("aInfo",TOKEN)])}catch(e){return fail(e)}
+ $("#app").innerHTML=`<div class="row between" style="margin-bottom:14px"><h1 style="margin:0">Test sessions</h1><div class="row noprint"><a class="btn" href="${esc(info.url)}" target="_blank" rel="noopener">${I.sheet} Open Google Sheet</a><button id="cs">Courses and settings</button><button class="pri" id="nw">+ New test session</button></div></div>
+ ${list.length?`<div class="scards">${list.map(s=>`<button class="sc ${s.badge==="SFR"?"sfr":""}" data-s="${esc(s.id)}"><span class="row between"><span class="pill ${s.closed?"":"writing"}">${s.closed?"Closed":"Open"}</span><span class="hint">${esc(s.date)}</span></span><h3>${esc(s.name)}</h3><span class="meta">${esc(s.course)}${s.venue?" · "+esc(s.venue):""}</span>
+ <span class="meter" aria-hidden="true"><i style="width:${s.logins?s.competent/s.logins*100:0}%;background:var(--ok)"></i><i style="width:${s.logins?(s.marked-s.competent)/s.logins*100:0}%;background:var(--bad)"></i><i style="width:${s.logins?(s.submitted-s.marked)/s.logins*100:0}%;background:var(--yel)"></i></span>
+ <span class="meta">${s.logins} logins · ${s.submitted} submitted · ${s.marked} marked${s.marked?` · ${s.competent} competent`:""}${s.submitted>s.marked?` · <b style="color:var(--red)">${s.submitted-s.marked} to mark</b>`:""}</span></button>`).join("")}</div>`
+ :`<div class="card empty">${I.empty}<h3>No test sessions yet</h3><p>Create a session for a course to issue unique logins to your delegates.</p><button class="pri" id="nw2">+ New test session</button></div>`}`;
+ $("#nw").onclick=()=>go("aNew",{assessor:true});if($("#nw2"))$("#nw2").onclick=()=>go("aNew",{assessor:true});
+ $("#cs").onclick=()=>go("aCourses",{assessor:true});
+ $$("[data-s]").forEach(a=>a.onclick=()=>go("aSess",{assessor:true,sid:a.dataset.s}));
+}
+async function aNew(){
+ header("MRS","New test session",AW);loading();
+ let cs;try{cs=await call("aCourses",TOKEN)}catch(e){return fail(e)}
+ const today=new Date().toISOString().slice(0,10);
+ $("#app").innerHTML=`<div class="card narrow"><h2>New test session</h2><form id="f" novalidate>${cs.filter(c=>c.ok).length?"":'<p class="warn">No courses are loaded yet. Load the course pack under Courses and settings first.</p>'}<label class="f" for="c">Course</label><select id="c">${cs.filter(c=>c.ok).map(c=>`<option value="${esc(c.id)}">${esc(c.title)} (${c.badge==="SFR"?"Surface Fire":"MRS"} · ${c.max} marks)</option>`).join("")}</select>
+ <div class="grid2"><div><label class="f" for="n">Session name</label><input type="text" id="n" placeholder="e.g. Hazmat – Rustenburg Brigade 1"></div>
+ <div><label class="f" for="dt">Date</label><input type="date" id="dt" value="${today}"></div>
+ <div><label class="f" for="v">Venue / station</label><input type="text" id="v"></div>
+ <div><label class="f" for="as">Assessor name</label><input type="text" id="as"></div>
+ <div><label class="f" for="q">Number of delegate logins</label><input type="number" id="q" min="1" max="200" value="10" inputmode="numeric"></div></div>
+ <p class="err" id="e" role="alert"></p><div class="row"><button class="pri big">Create session and logins</button><button type="button" id="bk">Cancel</button></div></form></div>`;
+ $("#bk").onclick=()=>go("aDash",{assessor:true});
+ $("#f").onsubmit=async ev=>{ev.preventDefault();$("#e").textContent="";
+  try{const sid=await call("aCreateSession",TOKEN,{cid:$("#c").value,name:$("#n").value,date:$("#dt").value,venue:$("#v").value,assessor:$("#as").value,n:$("#q").value});go("aSlips",{assessor:true,sid})}catch(e){$("#e").textContent=e.message}};
+}
+const ST={new:"Not started",registered:"Registered",writing:"Writing",submitted:"Submitted",competent:"Competent",nyc:"Not yet competent"};
+async function aSlips(){
+ header("MRS","Login slips",AW);loading();
+ let s;try{s=await call("aSession",TOKEN,V.sid)}catch(e){return fail(e)}
+ header(s.course.badge,s.course.title,AW);
+ $("#app").innerHTML=`<div class="row between noprint" style="margin-bottom:10px"><h2 style="margin:0">Login slips – ${esc(s.name)}</h2><div class="row"><button id="bk">Back to session</button><button id="cp">Copy list</button><button class="pri" id="pr">${I.print} Print slips</button></div></div><p class="hint noprint">Cut out and hand one slip to each delegate. Delegates open the app link on their phone and choose “I am a delegate”.</p>
+ <div class="slips">${s.delegates.map(d=>`<div class="slip"><img src="${IMG[s.course.badge==="SFR"?"SFR":"MRS"]}" alt=""><span class="hint">${esc(s.course.title)} · ${esc(s.date)}</span><span>Login <span class="l">${esc(d.login)}</span></span><span>PIN <span class="l">${esc(d.pin)}</span></span></div>`).join("")}</div>`;
+ $("#pr").onclick=()=>{try{window.print()}catch(e){toast("Printing is not available on this device.")}};
+ $("#cp").onclick=()=>copy(s.delegates.map(d=>`${d.login}\t${d.pin}`).join("\n"),"Login list copied");
+ $("#bk").onclick=()=>go("aSess",{assessor:true,sid:s.id});
+}
+function copy(t,msg){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(msg)).catch(()=>{$("#ovl").innerHTML=`<div class="ov"><div class="sheet"><div class="bd" style="padding-top:20px"><h3>Copy this text</h3><textarea style="min-height:240px" readonly>${esc(t)}</textarea><button id="cx">Close</button></div></div></div>`;$("#cx").onclick=()=>$("#ovl").innerHTML=""})}
+async function aSess(quiet){
+ if(!quiet){header("MRS","Test session",AW);loading()}
+ let s;try{s=await call("aSession",TOKEN,V.sid)}catch(e){return quiet?null:fail(e)}
+ if(V.view!=="aSess"||$("#ovl").innerHTML)return;
+ const y=scrollY;header(s.course.badge,s.course.title,AW);
+ const ds=s.delegates.slice().sort((a,b)=>(a.surname||"~").localeCompare(b.surname||"~"));
+ const sub=ds.filter(d=>d.submittedAt).length,toMark=ds.filter(d=>d.status==="submitted").length,mk=ds.filter(d=>d.pct!==null),comp=ds.filter(d=>d.status==="competent").length,writing=ds.filter(d=>d.status==="writing").length;
+ const avg=mk.length?Math.round(mk.reduce((a,d)=>a+d.pct,0)/mk.length):null;
+ $("#app").innerHTML=`<div class="row between" style="align-items:flex-start;margin-bottom:12px"><div><h1 style="margin-bottom:4px">${esc(s.name)}</h1><p class="hint" style="margin:0">${esc(s.course.title)} · ${esc(s.date)}${s.venue?" · "+esc(s.venue):""}${s.assessor?" · Assessor: "+esc(s.assessor):""} · Competent at ${s.course.pass}% ${s.closed?' · <span class="pill">Closed</span>':""}</p></div><button class="noprint" id="bk">← All sessions</button></div>
+ <div class="markbox noprint"><div><p><b>${toMark} test${toMark===1?"":"s"} waiting to be marked</b></p><p>${writing} delegate${writing===1?"":"s"} still writing · this page refreshes every 15 seconds</p></div><button class="pri big" id="mk" ${toMark?"":"disabled"}>Mark ${toMark||""} submitted test${toMark===1?"":"s"}</button></div>
+ <div class="kpi" style="margin-bottom:18px"><div><b>${ds.length}</b>logins issued</div><div><b>${sub}</b>submitted</div><div><b>${comp} / ${mk.length}</b>competent</div><div><b>${avg===null?"–":avg+"%"}</b>average mark</div></div>
+ <div class="card scroll" style="padding-top:10px"><table class="stack"><thead><tr><th>Login</th><th>Delegate</th><th>Mine / team</th><th>Status</th><th class="n">Mark</th><th class="noprint">Actions</th></tr></thead><tbody>
+ ${ds.map(d=>`<tr><td><b>${esc(d.login)}</b><br><span class="hint">PIN ${esc(d.pin)}</span></td><td>${d.name?esc(d.name+" "+d.surname)+"<br><span class='hint'>"+esc(d.cell)+"</span>":""}</td><td>${d.mine?esc(d.mine)+"<br><span class='hint'>"+esc(d.team)+"</span>":""}</td><td><span class="pill ${d.status}">${ST[d.status]}</span></td><td class="n">${d.pct!==null?`<b>${d.total}/${d.max}</b><br><span class="hint">${d.pct}%</span>`:""}</td><td class="noprint"><div class="row">${d.pct!==null?`<button class="sm" data-v="${esc(d.login)}">Result sheet</button>`:""}${d.status==="writing"?`<button class="sm" data-f="${esc(d.login)}">Close test</button>`:""}${d.status!=="new"?`<button class="sm link" data-r="${esc(d.login)}">Reset</button>`:""}</div></td></tr>`).join("")}
+ </tbody></table></div>
+ <div class="row noprint"><button id="sl">${I.print} Login slips</button><button id="add">+ 5 logins</button><button id="cc">Copy results</button><button id="cl">${s.closed?"Reopen session":"Close session"}</button><button class="link" id="del">Delete session</button></div>`;
+ scrollTo(0,y);
+ $("#bk").onclick=()=>go("aDash",{assessor:true});
+ $("#mk").onclick=async()=>{try{const r=await call("aMark",TOKEN,s.id);toast(`${r.marked} test${r.marked===1?"":"s"} marked: ${r.competent} competent, ${r.marked-r.competent} not yet competent`);aSess(true)}catch(e){toast(e.message)}};
+ $$("[data-v]").forEach(b=>b.onclick=()=>go("aRes",{assessor:true,sid:s.id,dl:b.dataset.v}));
+ $$("[data-f]").forEach(b=>b.onclick=()=>ask(`Close the test for ${b.dataset.f}? It is submitted with the answers saved so far.`,async()=>{try{await call("aCloseTest",TOKEN,b.dataset.f);aSess(true)}catch(e){toast(e.message)}},"Close test"));
+ $$("[data-r]").forEach(b=>b.onclick=()=>ask(`Reset ${b.dataset.r}? The registration, answers and result for this login are cleared so the delegate can start again. This cannot be undone.`,async()=>{try{await call("aReset",TOKEN,b.dataset.r);aSess(true)}catch(e){toast(e.message)}},"Reset login"));
+ $("#sl").onclick=()=>go("aSlips",{assessor:true,sid:s.id});
+ $("#add").onclick=async()=>{try{await call("aAddLogins",TOKEN,s.id,5);toast("5 logins added");aSess(true)}catch(e){toast(e.message)}};
+ $("#cc").onclick=()=>copy([["Login","Name","Surname","Mine","Team","Cellphone","Status","Total","Out of","%"].join("\t"),...ds.map(d=>[d.login,d.name,d.surname,d.mine,d.team,d.cell,ST[d.status],d.total??"",d.max??"",d.pct??""].join("\t"))].join("\n"),"Results copied – paste into Excel");
+ $("#cl").onclick=async()=>{try{await call("aToggleClose",TOKEN,s.id);aSess(true)}catch(e){toast(e.message)}};
+ $("#del").onclick=()=>ask(`Delete the session "${s.name}" with all its logins and results? This cannot be undone.`,async()=>{try{await call("aDeleteSession",TOKEN,s.id);go("aDash",{assessor:true})}catch(e){toast(e.message)}},"Delete session");
+ clearInterval(pollH);pollH=setInterval(()=>{if(V.view==="aSess"&&!document.hidden)aSess(true)},15000);
+}
+function donut(p,ok){const r=48,c=2*Math.PI*r,v=Math.max(0,Math.min(100,p));return `<svg class="donut" viewBox="0 0 118 118" role="img" aria-label="${p}%"><circle cx="59" cy="59" r="${r}" fill="none" stroke="#e6e9ed" stroke-width="13"/><circle cx="59" cy="59" r="${r}" fill="none" stroke="${ok?"#137a3f":"#b3141f"}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${c*v/100} ${c}" transform="rotate(-90 59 59)"/><text x="59" y="66" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="26" fill="#16181b">${p}%</text></svg>`}
+async function aRes(){
+ header("MRS","Result sheet",AW);loading();
+ let r;try{r=await call("aResult",TOKEN,V.dl)}catch(e){return fail(e)}
+ header(r.course.badge,r.course.title,AW);const p=r.profile;
+ const det=r.sections.map(s=>`<h3 style="margin-top:24px">${esc(s.title)} <span class="hint">– ${s.score}/${s.max}</span></h3><div class="scroll"><table class="stack"><thead><tr><th>No.</th><th>Question</th><th>Delegate's answer</th><th>Memo</th><th class="n">Mark</th></tr></thead><tbody>${s.items.map(it=>`<tr><td><b>${esc(it.n)}</b></td><td>${esc(it.q)}</td><td>${it.given.length?it.given.map(g=>`<span class="ga"><span class="mk ${g.ok?"ok":"no"}">${g.ok?"✓":"✗"}</span> ${g.c?`<b>${esc(g.c)}</b> – `:""}${esc(g.t)}</span>`).join(""):"<span class='hint'>No answer</span>"}</td><td class="hint">${esc(it.memo)}</td><td class="n"><span class="mk ${it.got===it.mx?"ok":"no"}">${it.got}/${it.mx}</span></td></tr>`).join("")}</tbody></table></div>`).join("");
+ $("#app").innerHTML=`<div class="row between noprint" style="margin-bottom:14px"><button id="bk">← Back to session</button><button class="pri" id="pr">${I.print} Print result sheet</button></div>
+ <div class="card"><div class="res-head">${donut(r.pct,r.competent)}<div><h2 style="margin:0">${esc(p.name+" "+p.surname)}</h2><p style="margin:2px 0 0"><b>${esc(r.course.title)}</b> – ${esc(r.course.assessment)}</p><p class="hint" style="margin:0">${r.total}/${r.max} marks · competent at ${r.pass}%</p></div><span class="stamp ${r.competent?"ok":"no"}">${r.competent?"COMPETENT":"NOT YET COMPETENT"}</span></div></div>
+ <div class="grid2" style="gap:18px;margin-bottom:18px"><div class="card" style="margin:0"><h3>Candidate</h3>Mine: <b>${esc(p.mine)}</b><br>Team: <b>${esc(p.team)}</b><br>Cellphone: <b>${esc(p.cell)}</b>${p.email?`<br>Email: <b>${esc(p.email)}</b>`:""}<br>Login: <b>${esc(r.login)}</b><br><span class="hint">Rules and POPIA declaration accepted ${fmtDT(r.consentAt)}</span></div>
+ <div class="card" style="margin:0"><h3>Assessment</h3>Session: <b>${esc(r.session.name)}</b><br>Date: <b>${esc(r.session.date)}</b>${r.session.venue?`<br>Venue: <b>${esc(r.session.venue)}</b>`:""}${r.session.assessor?`<br>Assessor: <b>${esc(r.session.assessor)}</b>`:""}<br>Submitted: <b>${fmtDT(r.submittedAt)}</b>${r.auto?' <span class="hint">(time ran out / closed by assessor)</span>':""}</div></div>
+ <div class="card"><h3>Marks per section</h3><div class="secbars">${r.sections.map(s=>`<div class="secbar"><span>${esc(s.title)}</span><b class="n">${s.score}/${s.max}</b><span class="meter"><i style="width:${s.max?s.score/s.max*100:0}%;background:${s.score/s.max>=r.pass/100?"var(--ok)":"var(--red)"}"></i></span></div>`).join("")}</div></div>
+ <div class="card"><h3>Detailed marking</h3>${det}</div>
+ <div class="card"><label class="f" for="fb">Feedback from assessor</label><textarea id="fb">${esc(r.feedback)}</textarea><label class="f" for="cm">Candidate comments</label><textarea id="cm">${esc(r.comments)}</textarea><p class="hint noprint" id="fs">Saved automatically.</p>
+ <p style="margin-top:18px">I, <b>${esc(p.name+" "+p.surname)}</b>, the candidate, declare that I have received feedback and been informed of my overall competence for the criteria within the assessment.</p>
+ <div class="grid2" style="margin-top:34px;gap:26px"><div>Assessor's signature: ______________________</div><div>Candidate's signature: ______________________</div><div>Date: ______________________</div></div></div>`;
+ let fT=null;const sv=()=>{$("#fs").textContent="Saving…";clearTimeout(fT);fT=setTimeout(async()=>{try{await call("aSaveFeedback",TOKEN,r.login,$("#fb").value,$("#cm").value);$("#fs").textContent="Saved."}catch(e){$("#fs").textContent="Not saved: "+e.message}},1200)};
+ $("#fb").oninput=sv;$("#cm").oninput=sv;
+ $("#bk").onclick=()=>go("aSess",{assessor:true,sid:V.sid});
+ $("#pr").onclick=()=>{try{window.print()}catch(e){toast("Printing is not available on this device.")}};
+}
+async function aCourses(){
+ header("MRS","Courses and settings",AW);loading();
+ let cs;try{cs=await call("aCourses",TOKEN)}catch(e){return fail(e)}
+ $("#app").innerHTML=`<div class="row between" style="margin-bottom:12px"><h1 style="margin:0">Courses and settings</h1><button id="bk">← All sessions</button></div>
+ <div class="card"><h3>Course library</h3><div class="scroll"><table class="stack"><thead><tr><th>Badge</th><th>Course</th><th class="n">Marks</th><th class="n">Time</th><th class="n">Competent at %</th><th></th></tr></thead><tbody>
+ ${cs.map(c=>`<tr><td><img src="${IMG[c.badge]}" alt="${c.badge}" style="height:40px"></td><td><b>${esc(c.title)}</b><br><span class="hint">${c.sections} sections · ${esc(c.id)}${c.ok?"":" · course JSON is damaged"}</span></td><td class="n">${c.max}</td><td class="n">${c.timeMins} min</td><td class="n"><input type="number" min="1" max="100" value="${c.pass}" data-p="${esc(c.id)}" style="width:96px;text-align:right" inputmode="numeric" aria-label="Pass mark for ${esc(c.title)}"></td><td>${c.builtIn?'<span class="hint">Built in</span>':`<button class="sm link" data-x="${esc(c.id)}">Remove</button>`}</td></tr>`).join("")}</tbody></table></div></div>
+ <div class="card"><h3>Load courses</h3><p>Load the private course pack (<code>MRS_Course_Pack.json</code>) or a single course file. Answer keys are stored only in your Google Sheet. Courses marked <code>"badge": "SFR"</code> show the Surface Fire Responder badge on every page of that test.</p>
+ <div class="row"><label class="btn" for="fi" style="cursor:pointer">Choose course file or pack…<input type="file" id="fi" accept=".json,application/json" style="display:none"></label><button id="tp">Copy course template</button></div><p class="err" id="e" role="alert"></p></div>
+ <div class="card"><h3>Change assessor password</h3><form id="pw" class="row"><input type="password" id="np" placeholder="New password (6+ characters)" style="max-width:340px" autocomplete="new-password"><button>Change password</button></form></div>`;
+ $("#bk").onclick=()=>go("aDash",{assessor:true});
+ $$("[data-p]").forEach(i=>i.onchange=async()=>{try{await call("aSetPass",TOKEN,i.dataset.p,+i.value);toast("Pass mark saved")}catch(e){toast(e.message)}});
+ $$("[data-x]").forEach(b=>b.onclick=()=>ask("Remove this course from the library?",async()=>{try{await call("aRemoveCourse",TOKEN,b.dataset.x);aCourses()}catch(e){toast(e.message)}},"Remove"));
+ $("#tp").onclick=async()=>{try{copy(await call("aTemplate",TOKEN),"Template copied")}catch(e){toast(e.message)}};
+ $("#fi").onchange=e=>{const f=e.target.files[0];if(!f)return;$("#e").textContent="";f.text().then(async t=>{try{const r=await call("aAddCourse",TOKEN,t,false);const msg=()=>[r.added.length?`Added: ${r.added.join(", ")}.`:"",r.replaced&&r.replaced.length?`Replaced: ${r.replaced.join(", ")}.`:""].filter(Boolean).join(" ");
+  if(r.skipped.length)ask(`${r.skipped.length} course${r.skipped.length>1?"s are":" is"} already loaded: ${r.skipped.join(", ")}. Replace ${r.skipped.length>1?"them":"it"} with the version in this file? Pass marks and times you set are kept. Tests already submitted are marked with the new memo.`,async()=>{try{const r2=await call("aAddCourse",TOKEN,t,true);toast(`Replaced: ${r2.replaced.join(", ")}`);aCourses()}catch(x){toast(x.message)}},"Replace");
+  else{toast(msg()||"Nothing to load.");aCourses()}
+  if(r.added.length&&r.skipped.length)toast(msg())}catch(x){$("#e").textContent=x.message}finally{e.target.value=""}})};
+ $("#pw").onsubmit=async ev=>{ev.preventDefault();try{await call("aChangePassword",TOKEN,$("#np").value);$("#np").value="";toast("Password changed")}catch(e){toast(e.message)}};
+}
+
+/* keep saving when the delegate leaves or the screen changes size */
+addEventListener("visibilitychange",()=>{if(document.hidden&&D&&dirty)flush()});
+let rz=null;wideQ.addEventListener("change",()=>{clearTimeout(rz);rz=setTimeout(()=>{if(V.view==="dTest"){V.arm=null;const y=scrollY;dTest();scrollTo(0,y)}},150)});
+addEventListener("resize",()=>{const b=$("#tbar");if(b)document.documentElement.style.setProperty("--bar",b.offsetHeight+"px")});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+go(TOKEN?"aDash":"home",{assessor:!!TOKEN});
+}
+</script>
+</body>
+</html>

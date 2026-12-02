@@ -1,0 +1,5 @@
+MRS_Course_Pack*.json
+*course-pack*.json
+*_memo*
+*.docx
+.DS_Store

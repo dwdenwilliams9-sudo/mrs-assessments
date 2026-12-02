@@ -16,7 +16,7 @@ const HEAD = {
   Sessions: ['Session ID', 'Course ID', 'Course', 'Session name', 'Date', 'Venue', 'Assessor', 'Created', 'Closed'],
   Delegates: ['Login', 'PIN', 'Session ID', 'Name', 'Surname', 'Mine', 'Team', 'Cellphone', 'Email', 'POPIA consent at',
     'Started at', 'Submitted at', 'Auto submitted', 'Section scores', 'Total', 'Out of', 'Percent', 'Result', 'Marked at',
-    'Assessor feedback', 'Candidate comments', 'Answers (JSON)', 'Updated', 'Assigned name', 'Assigned surname']
+    'Assessor feedback', 'Candidate comments', 'Answers (JSON)', 'Updated', 'Assigned name', 'Assigned surname', 'Mine group']
 };
 /** Optional: the Google Sheet's ID (from its URL). Needed only when this script is NOT opened from the Sheet's Extensions menu. */
 const SHEET_ID_DEFAULT = '';
@@ -255,7 +255,7 @@ function dState(x) {
     login: x.login, now: Date.now(),
     session: { name: String(x.s['Session name']), date: dateText(x.s['Date']) },
     assigned: { name: String(d['Assigned name'] || ''), surname: String(d['Assigned surname'] || '') },
-    profile: d['Name'] ? { name: d['Name'], surname: d['Surname'], mine: d['Mine'], team: d['Team'], cell: String(d['Cellphone']), email: d['Email'] } : null,
+    profile: d['Name'] ? { name: d['Name'], surname: d['Surname'], mine: d['Mine'], group: String(d['Mine group'] || ''), team: d['Team'], cell: String(d['Cellphone']), email: d['Email'] } : null,
     consentAt: ms(d['POPIA consent at']), startedAt: ms(d['Started at']), deadline: deadlineOf(x), submittedAt: ms(d['Submitted at']),
     auto: d['Auto submitted'] === 'Yes',
     course: publicCourse(x.c, x.login), answers: storedAnswers(d)
@@ -280,15 +280,17 @@ function dRegister(login, pin, p) {
   const x = dAuth(login, pin);
   if (ms(x.d['Submitted at'])) throw new Error('This test has already been submitted.');
   p = p || {};
-  const v = { name: clean(p.name, 60), surname: clean(p.surname, 60), mine: clean(p.mine, 80), team: clean(p.team, 80), cell: clean(p.cell, 20), email: clean(p.email, 120) };
+  const v = { name: clean(p.name, 60), surname: clean(p.surname, 60), mine: clean(p.mine, 80), group: clean(p.group, 80), team: clean(p.team, 80), cell: clean(p.cell, 20), email: clean(p.email, 120) };
   const cell = v.cell.replace(/[\s()-]/g, '');
   if (!v.name || !v.surname) throw new Error('Enter your name and surname.');
   if (!v.mine) throw new Error('Enter your mine.');
+  if (!v.group) throw new Error('Enter your mine / entity group name (e.g. Harmony).');
   if (!v.team) throw new Error('Enter your team name.');
   if (!/^(\+27|0)[6-8]\d{8}$/.test(cell)) throw new Error('Enter a valid South African cellphone number, e.g. 082 123 4567.');
   if (v.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email)) throw new Error('The email address does not look right. Correct it or leave it blank.');
   if (p.consent !== true) throw new Error('You must tick the declaration to continue.');
   writeFields(SH.DEL, x.d._row, 'Name', [v.name, v.surname, v.mine, v.team, "'" + v.cell, v.email, new Date()]);
+  ensureHeaders(SH.DEL); writeFields(SH.DEL, x.d._row, 'Mine group', [v.group]);
   return dLogin(login, pin);
 }
 function dStart(login, pin) {
@@ -517,7 +519,7 @@ function aSession(token, sid) {
   const s = findRow(SH.SES, sid); if (!s) throw new Error('This session no longer exists.');
   const c = getCourse(String(s['Course ID']));
   const ds = rows(SH.DEL).filter(function (d) { return String(d['Session ID']) === String(sid); }).map(function (d) {
-    return { login: String(d['Login']), pin: String(d['PIN']), aname: String(d['Assigned name'] || ''), asurname: String(d['Assigned surname'] || ''), name: String(d['Name']), surname: String(d['Surname']), mine: String(d['Mine']), team: String(d['Team']),
+    return { login: String(d['Login']), pin: String(d['PIN']), aname: String(d['Assigned name'] || ''), asurname: String(d['Assigned surname'] || ''), name: String(d['Name']), surname: String(d['Surname']), mine: String(d['Mine']), group: String(d['Mine group'] || ''), team: String(d['Team']),
       cell: String(d['Cellphone']), email: String(d['Email']), status: statusOf(d), startedAt: ms(d['Started at']), submittedAt: ms(d['Submitted at']),
       total: d['Total'] === '' ? null : Number(d['Total']), max: Number(d['Out of']) || null, pct: d['Percent'] === '' ? null : Number(d['Percent']) };
   });
@@ -565,6 +567,7 @@ function aReset(token, login) {
     const d = findRow(SH.DEL, login); if (!d) throw new Error('Login not found.');
     const from = HEAD.Delegates.indexOf('Name'), to = HEAD.Delegates.indexOf('Updated');
     writeFields(SH.DEL, d._row, 'Name', new Array(to - from + 1).fill(''));
+    writeFields(SH.DEL, d._row, 'Mine group', ['']);
     return true;
   });
 }
@@ -606,7 +609,7 @@ function aResult(token, login) {
     }) };
   });
   return {
-    login: L, profile: { name: String(d['Name']), surname: String(d['Surname']), mine: String(d['Mine']), team: String(d['Team']), cell: String(d['Cellphone']), email: String(d['Email']) },
+    login: L, profile: { name: String(d['Name']), surname: String(d['Surname']), mine: String(d['Mine']), group: String(d['Mine group'] || ''), team: String(d['Team']), cell: String(d['Cellphone']), email: String(d['Email']) },
     consentAt: ms(d['POPIA consent at']), startedAt: ms(d['Started at']), submittedAt: ms(d['Submitted at']), auto: d['Auto submitted'] === 'Yes', markedAt: ms(d['Marked at']),
     feedback: String(d['Assessor feedback']), comments: String(d['Candidate comments']),
     session: { id: String(s['Session ID']), name: String(s['Session name']), date: dateText(s['Date']), venue: String(s['Venue']), assessor: String(s['Assessor']) },

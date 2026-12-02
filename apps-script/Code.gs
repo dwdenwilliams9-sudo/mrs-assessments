@@ -45,7 +45,7 @@ function doGet() { return json({ ok: true, app: APP_TITLE, ready: !!prop('SHEET_
 function doPost(e) {
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const API = { dLogin, dRegister, dStart, dSave, dSubmit, aStatus, aSetup, aLogin, aChangePassword, aRequestReset, aResetPassword, aMe, aUpdateProfile, aAssessors, aAddAssessor, aRemoveAssessor, aInfo, aSessions, aCreateSession, aSession, aMark, aCloseTest, aReset, aAddLogins, aToggleClose, aDeleteSession, aResult, aSaveFeedback, aCourses, aSetPass, aAddCourse, aRemoveCourse, aTemplate };
+    const API = { dLogin, dRegister, dStart, dSave, dSubmit, aStatus, aSetup, aLogin, aChangePassword, aRequestReset, aResetPassword, aMe, aUpdateProfile, aAssessors, aAddAssessor, aRemoveAssessor, aInfo, aSessions, aCreateSession, aSession, aMark, aCloseTest, aReset, aAddLogins, aToggleClose, aDeleteSession, aResult, aSaveFeedback, aCourses, aGetCourse, aSaveCourse, aSetPass, aAddCourse, aRemoveCourse, aTemplate };
     const fn = Object.prototype.hasOwnProperty.call(API, req.fn) ? API[req.fn] : null;
     if (!fn) throw new Error('Unknown request.');
     return json({ ok: true, data: fn.apply(null, Array.isArray(req.args) ? req.args : []) });
@@ -630,5 +630,66 @@ function aRemoveCourse(token, cid) {
   const r = findRow(SH.CRS, cid); if (!r) return true;
   if (rows(SH.SES).some(function (s) { return String(s['Course ID']) === String(cid); })) throw new Error('Sessions still use this course. Delete those sessions first.');
   sh(SH.CRS).deleteRow(r._row); return true;
+}
+/* ===================== course editor ===================== */
+function courseBusy(cid) {
+  const sids = rows(SH.SES).filter(function (x) { return String(x['Course ID']) === String(cid); }).map(function (x) { return String(x['Session ID']); });
+  let writing = 0, unmarked = 0;
+  if (sids.length) rows(SH.DEL).forEach(function (d) {
+    if (sids.indexOf(String(d['Session ID'])) < 0) return;
+    if (ms(d['Started at']) && !ms(d['Submitted at'])) writing++;
+    else if (ms(d['Submitted at']) && !d['Result']) unmarked++;
+  });
+  return { writing: writing, unmarked: unmarked, sessions: sids.length };
+}
+/** Full course including the memo (answer keys) – assessors only. */
+function aGetCourse(token, cid) {
+  auth(token);
+  const c = getCourse(cid); delete c.builtIn;
+  return { course: c, busy: courseBusy(cid) };
+}
+function slugId(t) { return String(t || 'course').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'course'; }
+/** Save an edited course (isNew = false) or create a new one (isNew = true). */
+function aSaveCourse(token, text, isNew) {
+  const u = auth(token);
+  let c; try { c = JSON.parse(text); } catch (e) { throw new Error('The course could not be read.'); }
+  c.title = clean(c.title, 120); c.assessment = clean(c.assessment, 120); c.reference = clean(c.reference, 120);
+  c.badge = String(c.badge || 'MRS').toUpperCase() === 'SFR' ? 'SFR' : 'MRS';
+  c.timeMins = Math.round(Number(c.timeMins)); c.passPct = Number(c.passPct);
+  if (!c.title) throw new Error('Enter the course title.');
+  if (!(c.timeMins >= 5 && c.timeMins <= 600)) throw new Error('Time allowed must be between 5 and 600 minutes.');
+  if (!(c.passPct >= 1 && c.passPct <= 100)) throw new Error('The pass mark must be between 1 and 100 %.');
+  if (isNew === true) {
+    const base = slugId(c.title + ' ' + (c.assessment || '')); let id = base, n = 2;
+    while (findRow(SH.CRS, id)) id = base + '-' + (n++);
+    c.id = id;
+  }
+  (c.sections || []).forEach(function (sec) {
+    const seen = {};
+    (sec.bank || []).forEach(function (b) { if (!b.id || seen[b.id]) throw new Error('Section ' + sec.id + ': answer bank statements need unique ids.'); seen[b.id] = 1; b.t = clean(b.t, 600); if (!b.t) throw new Error('Section ' + sec.id + ': an answer bank statement is empty.'); });
+    (sec.items || []).forEach(function (it) {
+      it.n = clean(it.n, 12); it.q = clean(it.q, 1000);
+      if (!it.q) throw new Error('Section ' + sec.id + ': question ' + (it.n || '?') + ' has no question text.');
+      it.marks = Number(it.marks); if (!(it.marks > 0 && it.marks <= 100)) throw new Error('Section ' + sec.id + ', question ' + it.n + ': marks must be more than 0.');
+      if (typeof it.key !== 'boolean') { it.slots = Math.round(Number(it.slots)); if (!(it.slots >= 1 && it.slots <= 20)) throw new Error('Section ' + sec.id + ', question ' + it.n + ': choose 1 to 20 answer blocks.'); }
+      else delete it.slots;
+    });
+  });
+  const m = validCourse(c); if (m) throw new Error(m);
+  c.updatedBy = u.name; c.updatedAt = Date.now();
+  const json = JSON.stringify(c), label = courseLabel(c);
+  if (json.length > 49000) throw new Error('This course is too large for one cell – split it into two courses.');
+  return withLock(function () {
+    const r = findRow(SH.CRS, c.id);
+    if (isNew === true) { sh(SH.CRS).appendRow([c.id, label, c.badge, c.timeMins, c.passPct, courseMax(c), '', json]); }
+    else {
+      if (!r) throw new Error('This course no longer exists.');
+      const b = courseBusy(c.id);
+      if (b.writing) throw new Error(b.writing + ' delegate(s) are writing this test right now. Save your changes after they have submitted.');
+      if (b.unmarked) throw new Error(b.unmarked + ' submitted test(s) for this course have not been marked yet. Mark them first, then save your changes.');
+      writeFields(SH.CRS, r._row, 'Title', [label, c.badge, c.timeMins, c.passPct, courseMax(c), '', json]);
+    }
+    return { id: c.id, label: label };
+  });
 }
 function aTemplate(token) { auth(token); return JSON.stringify(EXAMPLE_COURSE, null, 2); }

@@ -255,7 +255,7 @@ function header(badge,sub,who){
  const pf=$("#pf");if(pf)pf.onclick=()=>go("aProfile",{assessor:true,back:V.view==="aProfile"?"aDash":V.view,sid:V.sid,dl:V.dl});
  const lo=$("#lo");if(lo)lo.onclick=async()=>{if(V.view==="dTest")await flush();if(V.assessor){TOKEN=null;ME=null;ss("tok",null);ss("me",null)}D=null;go("home")};
 }
-function render(){if(!API&&V.view!=="home")return notReady();({home,dLogin,dReg,dIntro,dTest,dDone,aLogin,aProfile,aDash,aNew,aSess,aSlips,aRes,aCourses}[V.view]||home)()}
+function render(){if(!API&&V.view!=="home")return notReady();({home,dLogin,dReg,dIntro,dTest,dDone,aLogin,aProfile,aEdit,aDash,aNew,aSess,aSlips,aRes,aCourses}[V.view]||home)()}
 const loading=t=>{$("#app").innerHTML=`<div class="card narrow empty"><p class="hint">${esc(t||"Loading…")}</p></div>`};
 const fail=e=>{if(e.message!=="AUTH")$("#app").innerHTML=`<div class="card narrow"><h2>Something went wrong</h2><p>${esc(e.message)}</p><button class="pri" id="rt">Try again</button> <button id="hm">Home</button></div>`,$("#rt")&&($("#rt").onclick=render),$("#hm")&&($("#hm").onclick=()=>go("home"))};
 function ask(msg,yes,label){$("#ovl").innerHTML=`<div class="ov"><div class="sheet" role="dialog" aria-modal="true" style="max-width:560px"><div class="bd" style="padding-top:22px"><p style="font-size:18px">${esc(msg)}</p><div class="row"><button class="pri" id="y">${esc(label||"Yes")}</button><button id="n">Cancel</button></div></div></div></div>`;$("#n").onclick=()=>$("#ovl").innerHTML="";$("#y").onclick=()=>{$("#ovl").innerHTML="";yes()}}
@@ -552,12 +552,121 @@ async function aRes(){
  $("#bk").onclick=()=>go("aSess",{assessor:true,sid:V.sid});
  $("#pr").onclick=()=>{try{window.print()}catch(e){toast("Printing is not available on this device.")}};
 }
+/* ---------- course editor ---------- */
+let E=null,EB=null;
+const TFI="Decide whether each statement is TRUE or FALSE.";
+const MI="Each question needs the number of answers shown. Choose them from the answer bank. The bank contains statements that are wrong or belong to another question. A statement used twice in the same question only counts once.";
+const newSec=type=>({id:"",title:type==="tf"?"New section – True or False":"New section – Monkey Puzzle",type,instructions:type==="tf"?TFI:MI,items:[],...(type==="tf"?{}:{bank:[]})});
+const newId=(sec,p)=>{let i=1;while((sec.bank||[]).some(b=>b.id===p+i))i++;return p+i};
+const isTfQ=(sec,it)=>sec.type==="tf"||typeof it.key==="boolean";
+const qMarks=c=>c.sections.reduce((a,s)=>a+s.items.reduce((b,it)=>b+(Number(it.marks)||0),0),0);
+async function aEdit(){
+ header("MRS",V.cid?"Edit course":"New course",AW());
+ if(!V.loaded){loading("Loading course…");
+  try{if(V.cid){const r=await call("aGetCourse",TOKEN,V.cid);E=r.course;EB=r.busy}else{E={id:"",title:"",assessment:"Written Assessment",badge:"MRS",timeMins:60,passPct:75,reference:"Manual and Presentations",sections:[newSec("match")]};EB=null}}catch(e){return fail(e)}
+  V.loaded=true}
+ edRender();
+}
+function edRender(){
+ const y=scrollY,c=E;
+ const L=i=>String.fromCharCode(65+i);
+ const opt=(v,cur,t)=>`<option value="${v}" ${String(v)===String(cur)?"selected":""}>${t}</option>`;
+ const usedBy=(sec,bid)=>sec.items.filter(it=>!isTfQ(sec,it)&&(it.key||[]).includes(bid)).map(it=>it.n);
+ let h=`<div class="row between" style="margin-bottom:10px"><h1 style="margin:0">${V.cid?"Edit course":"New course"}</h1><div class="row noprint"><button id="ecx">Cancel</button>${V.cid?'<button id="edl">Download course file</button>':""}<button class="pri" id="esv">Save course</button></div></div>
+ ${EB&&(EB.writing||EB.unmarked)?`<p class="warn">${EB.writing?EB.writing+" delegate(s) are writing this test now. ":""}${EB.unmarked?EB.unmarked+" submitted test(s) are not marked yet. ":""}You can prepare changes, but saving waits until these tests are submitted and marked.</p>`:""}
+ <p class="hint">Changes apply to all new tests as soon as you save. Results already marked keep their marks. Every assessor can edit courses; the course file records who saved it last${c.updatedBy?` (last saved by ${esc(c.updatedBy)}, ${fmtDT(c.updatedAt)})`:""}.</p>
+ <div class="card"><h3>Course details</h3><div class="grid2">
+ <div><label class="f">Course title</label><input type="text" data-k="title" value="${esc(c.title)}"></div>
+ <div><label class="f">Assessment name</label><input type="text" data-k="assessment" value="${esc(c.assessment)}"></div>
+ <div><label class="f">Badge on every page</label><select data-k="badge">${opt("MRS",c.badge,"MRS – Mines Rescue Services")}${opt("SFR",c.badge,"SFR – Surface Fire Responder")}</select></div>
+ <div><label class="f">Reference material</label><input type="text" data-k="reference" value="${esc(c.reference)}"></div>
+ <div><label class="f">Time allowed (minutes)</label><input type="number" min="5" max="600" data-k="timeMins" value="${esc(c.timeMins)}"></div>
+ <div><label class="f">Competent at (%)</label><input type="number" min="1" max="100" data-k="passPct" value="${esc(c.passPct)}"></div></div>
+ <p style="margin:14px 0 0"><b>Total marks: <span id="etot">${qMarks(c)}</span></b> · ${c.sections.length} section${c.sections.length===1?"":"s"}</p></div>`;
+ c.sections.forEach((sec,si)=>{
+  const tf=sec.type==="tf";
+  h+=`<div class="card" style="border-top:5px solid ${tf?"var(--char)":"var(--red)"}"><div class="row between"><h2 style="margin:0">Section ${L(si)} <span class="hint" style="font-size:16px">${tf?"True or False":"Monkey puzzle"}</span></h2>
+  <div class="row"><button class="sm" data-a="sup" data-s="${si}" ${si?"":"disabled"} aria-label="Move section up">↑</button><button class="sm" data-a="sdn" data-s="${si}" ${si<c.sections.length-1?"":"disabled"} aria-label="Move section down">↓</button><button class="sm link" data-a="sdel" data-s="${si}">Delete section</button></div></div>
+  <label class="f">Section title</label><input type="text" data-k="stitle" data-s="${si}" value="${esc(sec.title)}">
+  <label class="f">Instructions to delegates</label><textarea data-k="sinstr" data-s="${si}" style="min-height:64px">${esc(sec.instructions)}</textarea>`;
+  if(!tf){
+   const dis=sec.bank.filter(b=>!usedBy(sec,b.id).length).length;
+   h+=`<h3 style="margin-top:20px">Answer bank <span class="hint" style="font-size:15px">${sec.bank.length} statements · ${dis} distractor${dis===1?"":"s"} (not a correct answer anywhere)</span></h3>
+   <p class="hint">Delegates see these statements with codes that are shuffled per delegate. Add plausible wrong statements (distractors) to make the puzzle harder. Maximum 89.</p><div style="display:grid;gap:6px">
+   ${sec.bank.map((b,bi)=>{const u=usedBy(sec,b.id);return `<div class="row" style="flex-wrap:nowrap;align-items:flex-start"><span class="pill" style="min-width:44px;text-align:center;margin-top:12px">${bi+1}</span><textarea data-k="bt" data-s="${si}" data-b="${bi}" style="min-height:46px;flex:1">${esc(b.t)}</textarea><span class="hint" style="min-width:110px;margin-top:12px">${u.length?"Correct for Q "+u.map(esc).join(", "):"Distractor"}</span><button class="sm link" data-a="bdel" data-s="${si}" data-b="${bi}" aria-label="Delete statement ${bi+1}">Delete</button></div>`}).join("")}</div>
+   <button style="margin-top:10px" data-a="badd" data-s="${si}">+ Add statement</button>`;
+  }
+  h+=`<h3 style="margin-top:22px">Questions</h3>`;
+  sec.items.forEach((it,ii)=>{
+   const q=isTfQ(sec,it),[gh,gt]=String(it.group||"").split("|");
+   h+=`<div style="border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--soft)">
+   <div class="row between"><div class="row"><label class="hint" style="margin:0">No.</label><input type="text" data-k="n" data-s="${si}" data-i="${ii}" value="${esc(it.n)}" style="width:90px;min-height:40px">
+   <label class="hint" style="margin:0">Marks</label><input type="number" min="0.5" step="0.5" data-k="marks" data-s="${si}" data-i="${ii}" value="${esc(it.marks)}" style="width:90px;min-height:40px">
+   ${tf?"":`<select data-k="qtype" data-s="${si}" data-i="${ii}" style="width:auto;min-height:40px">${opt("p",q?"t":"p","Puzzle question")}${opt("t",q?"t":"p","True / False")}</select>`}</div>
+   <div class="row"><button class="sm" data-a="qup" data-s="${si}" data-i="${ii}" ${ii?"":"disabled"} aria-label="Move question up">↑</button><button class="sm" data-a="qdn" data-s="${si}" data-i="${ii}" ${ii<sec.items.length-1?"":"disabled"} aria-label="Move question down">↓</button><button class="sm link" data-a="qdel" data-s="${si}" data-i="${ii}">Delete</button></div></div>
+   <label class="f">${q?"Statement":"Question"}</label><textarea data-k="q" data-s="${si}" data-i="${ii}" style="min-height:56px">${esc(it.q)}</textarea>`;
+   if(q) h+=`<label class="f">Correct answer</label><select data-k="tfkey" data-s="${si}" data-i="${ii}" style="max-width:220px">${opt("true",it.key===true,"TRUE")}${opt("false",it.key===false,"FALSE")}</select>`;
+   else{
+    const key=it.key||[],avail=sec.bank.filter(b=>!key.includes(b.id));
+    h+=`<div class="row" style="margin-top:10px"><label class="f" style="margin:0">Answer blocks</label><input type="number" min="1" max="20" data-k="slots" data-s="${si}" data-i="${ii}" value="${esc(it.slots)}" style="width:90px;min-height:40px"><span class="hint">${key.length>it.slots?`Delegates may use any ${it.slots} of the ${key.length} correct statements.`:key.length<it.slots?`<b style="color:var(--bad)">Add at least ${it.slots-key.length} more correct statement${it.slots-key.length>1?"s":""}.</b>`:"Each block needs one of these correct statements."}</span></div>
+    <label class="f">Correct statements (the memo)</label><div style="display:grid;gap:6px">${key.map(k=>{const b=sec.bank.find(x=>x.id===k);return `<div class="row" style="flex-wrap:nowrap;background:var(--okbg);border-radius:8px;padding:6px 10px"><span style="flex:1">✓ ${esc(b?b.t:"(missing)")}</span><button class="sm link" data-a="krm" data-s="${si}" data-i="${ii}" data-v="${esc(k)}">Remove</button></div>`}).join("")||'<p class="hint" style="margin:0">None yet.</p>'}</div>
+    <select data-a="kadd" data-s="${si}" data-i="${ii}" style="margin-top:8px"><option value="">+ Add a correct statement from the answer bank…</option>${avail.map(b=>`<option value="${esc(b.id)}">${esc(b.t.length>110?b.t.slice(0,110)+"…":b.t)}</option>`).join("")}</select>
+    <p class="hint" style="margin:6px 0 0">A correct answer not in the bank yet? Add it to the answer bank above first.</p>`;
+   }
+   h+=`<details style="margin-top:10px"${gh?" open":""}><summary class="hint" style="cursor:pointer">Scenario shown above this question (optional)</summary><label class="f">Scenario heading</label><input type="text" data-k="gh" data-s="${si}" data-i="${ii}" value="${esc(gh||"")}"><label class="f">Scenario text</label><textarea data-k="gt" data-s="${si}" data-i="${ii}" style="min-height:56px">${esc(gt||"")}</textarea></details></div>`;
+  });
+  h+=`<div class="row"><button data-a="qadd" data-s="${si}">+ Add ${tf?"true/false statement":"puzzle question"}</button>${tf?"":`<button data-a="qaddtf" data-s="${si}">+ Add true/false statement</button>`}</div></div>`;
+ });
+ h+=`<div class="row" style="margin-bottom:18px"><button data-a="sadd">+ Add monkey puzzle section</button><button data-a="saddtf">+ Add true/false section</button></div>
+ <div class="markbox noprint" style="position:sticky;bottom:10px"><div><p><b>Total marks: <span id="etot2">${qMarks(c)}</span></b></p><p>Check the memo carefully before saving.</p></div><div class="row"><button id="ecx2" style="background:transparent;color:#fff;border-color:#888">Cancel</button><button class="pri big" id="esv2">Save course</button></div></div>`;
+ $("#app").innerHTML=h;scrollTo(0,y);
+ const tot=()=>{const t=qMarks(E);$("#etot").textContent=t;$("#etot2").textContent=t};
+ $("#app").oninput=ev=>{const el=ev.target,k=el.dataset.k;if(!k)return;const sec=el.dataset.s!=null?E.sections[+el.dataset.s]:null,it=sec&&el.dataset.i!=null?sec.items[+el.dataset.i]:null,v=el.value;
+  if(["title","assessment","reference","badge"].includes(k))E[k]=v;
+  else if(k==="timeMins"||k==="passPct")E[k]=Number(v);
+  else if(k==="stitle")sec.title=v;else if(k==="sinstr")sec.instructions=v;
+  else if(k==="bt")sec.bank[+el.dataset.b].t=v;
+  else if(k==="n")it.n=v;else if(k==="q")it.q=v;
+  else if(k==="marks"){it.marks=Number(v);tot()}
+  else if(k==="gh"||k==="gt"){const p=String(it.group||"").split("|");if(k==="gh")p[0]=v;else p[1]=v;it.group=(p[0]||p[1])?(p[0]||"")+"|"+(p[1]||""):"";if(!it.group)delete it.group}};
+ $("#app").onchange=ev=>{const el=ev.target,sec=el.dataset.s!=null?E.sections[+el.dataset.s]:null,it=sec&&el.dataset.i!=null?sec.items[+el.dataset.i]:null;
+  if(el.dataset.k==="slots"){it.slots=Math.max(1,Math.round(Number(el.value)||1));edRender()}
+  else if(el.dataset.k==="tfkey")it.key=el.value==="true";
+  else if(el.dataset.k==="qtype"){if(el.value==="t"){it.key=true;delete it.slots}else{it.key=[];it.slots=1}edRender()}
+  else if(el.dataset.a==="kadd"&&el.value){it.key=(it.key||[]).concat(el.value);edRender()}};
+ $("#app").onclick=ev=>{const b=ev.target.closest("[data-a]");if(!b||b.tagName==="SELECT")return;const a=b.dataset.a,si=+b.dataset.s,sec=E.sections[si],ii=+b.dataset.i,S=E.sections;
+  const swap=(arr,i,j)=>{[arr[i],arr[j]]=[arr[j],arr[i]]};
+  if(a==="sup")swap(S,si,si-1);else if(a==="sdn")swap(S,si,si+1);
+  else if(a==="sdel")return ask(`Delete Section ${String.fromCharCode(65+si)} with all its questions${sec.bank?" and answer bank":""}?`,()=>{S.splice(si,1);edRender()},"Delete section");
+  else if(a==="sadd")S.push(newSec("match"));else if(a==="saddtf")S.push(newSec("tf"));
+  else if(a==="badd"){sec.bank.push({id:newId(sec,"s"),t:""});edRender();const t=$$(`[data-k="bt"][data-s="${si}"]`);t[t.length-1].focus();return}
+  else if(a==="bdel"){const bid=sec.bank[+b.dataset.b].id,u=sec.items.filter(x=>Array.isArray(x.key)&&x.key.includes(bid));const go2=()=>{sec.bank.splice(+b.dataset.b,1);sec.items.forEach(x=>{if(Array.isArray(x.key))x.key=x.key.filter(k=>k!==bid)});edRender()};return u.length?ask(`This statement is a correct answer for question ${u.map(x=>x.n).join(", ")}. Delete it from the bank and from the memo?`,go2,"Delete"):go2()}
+  else if(a==="qup")swap(sec.items,ii,ii-1);else if(a==="qdn")swap(sec.items,ii,ii+1);
+  else if(a==="qdel")return ask(`Delete question ${sec.items[ii].n||ii+1}?`,()=>{sec.items.splice(ii,1);edRender()},"Delete");
+  else if(a==="qadd"||a==="qaddtf"){const last=E.sections.flatMap(s=>s.items).map(x=>parseInt(x.n)).filter(n=>!isNaN(n));const n=String(last.length?Math.max(...last)+1:1);sec.items.push(a==="qaddtf"||sec.type==="tf"?{n,q:"",marks:1,key:true}:{n,q:"",marks:1,slots:1,key:[]})}
+  else if(a==="krm"){sec.items[ii].key=sec.items[ii].key.filter(k=>k!==b.dataset.v)}
+  else return;
+  edRender()};
+ const cancel=()=>ask("Leave the editor without saving your changes?",()=>{E=null;go("aCourses",{assessor:true})},"Leave without saving");
+ $("#ecx").onclick=cancel;$("#ecx2").onclick=cancel;
+ const save=async()=>{
+  const errs=[];if(!E.title.trim())errs.push("Enter the course title.");if(!E.sections.length)errs.push("Add at least one section.");
+  E.sections.forEach((s,i)=>{const L2=String.fromCharCode(65+i);s.id=L2;if(!s.items.length)errs.push(`Section ${L2} has no questions.`);
+   if(s.type==="tf"){delete s.bank}else if(s.bank.length>89)errs.push(`Section ${L2}: the answer bank is limited to 89 statements.`);
+   (s.bank||[]).forEach((b,bi)=>{if(!b.t.trim())errs.push(`Section ${L2}: statement ${bi+1} in the answer bank is empty.`)});
+   s.items.forEach(it=>{if(!String(it.q).trim())errs.push(`Section ${L2}, question ${it.n||"?"}: enter the question text.`);if(!(it.marks>0))errs.push(`Section ${L2}, question ${it.n}: marks must be more than 0.`);
+    if(!isTfQ(s,it)&&(it.key||[]).length<it.slots)errs.push(`Section ${L2}, question ${it.n}: needs at least ${it.slots} correct statement${it.slots>1?"s":""}.`)})});
+  if(errs.length){$("#ovl").innerHTML=`<div class="ov"><div class="sheet" style="max-width:640px"><div class="bd" style="padding-top:20px"><h3>Please fix these first</h3><ul>${errs.slice(0,15).map(e=>`<li>${esc(e)}</li>`).join("")}</ul>${errs.length>15?`<p class="hint">…and ${errs.length-15} more.</p>`:""}<button class="pri" id="cx">OK</button></div></div></div>`;$("#cx").onclick=()=>$("#ovl").innerHTML="";return}
+  try{const r=await call("aSaveCourse",TOKEN,JSON.stringify(E),!V.cid);toast(`Saved: ${r.label}`);E=null;go("aCourses",{assessor:true})}catch(e){toast(e.message)}};
+ $("#esv").onclick=save;$("#esv2").onclick=save;
+ if($("#edl"))$("#edl").onclick=()=>{try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(E,null,1)],{type:"application/json"}));a.download=(E.id||"course")+".json";document.body.appendChild(a);a.click();a.remove()}catch(e){copy(JSON.stringify(E,null,1),"Course copied")}};
+}
 async function aCourses(){
  header("MRS","Courses and settings",AW());loading();
  let cs;try{cs=await call("aCourses",TOKEN)}catch(e){return fail(e)}
- $("#app").innerHTML=`<div class="row between" style="margin-bottom:12px"><h1 style="margin:0">Courses and settings</h1><button id="bk">← All sessions</button></div>
+ $("#app").innerHTML=`<div class="row between" style="margin-bottom:12px"><h1 style="margin:0">Courses and settings</h1><div class="row"><button id="bk">← All sessions</button><button class="pri" id="nc">+ New course</button></div></div>
  <div class="card"><h3>Course library</h3><div class="scroll"><table class="stack"><thead><tr><th>Badge</th><th>Course</th><th class="n">Marks</th><th class="n">Time</th><th class="n">Competent at %</th><th></th></tr></thead><tbody>
- ${cs.map(c=>`<tr><td><img src="${IMG[c.badge]}" alt="${c.badge}" style="height:40px"></td><td><b>${esc(c.title)}</b><br><span class="hint">${c.sections} sections · ${esc(c.id)}${c.ok?"":" · course JSON is damaged"}</span></td><td class="n">${c.max}</td><td class="n">${c.timeMins} min</td><td class="n"><input type="number" min="1" max="100" value="${c.pass}" data-p="${esc(c.id)}" style="width:96px;text-align:right" inputmode="numeric" aria-label="Pass mark for ${esc(c.title)}"></td><td>${c.builtIn?'<span class="hint">Built in</span>':`<button class="sm link" data-x="${esc(c.id)}">Remove</button>`}</td></tr>`).join("")}</tbody></table></div></div>
+ ${cs.map(c=>`<tr><td><img src="${IMG[c.badge]}" alt="${c.badge}" style="height:40px"></td><td><b>${esc(c.title)}</b><br><span class="hint">${c.sections} sections · ${esc(c.id)}${c.ok?"":" · course JSON is damaged"}</span></td><td class="n">${c.max}</td><td class="n">${c.timeMins} min</td><td class="n"><input type="number" min="1" max="100" value="${c.pass}" data-p="${esc(c.id)}" style="width:96px;text-align:right" inputmode="numeric" aria-label="Pass mark for ${esc(c.title)}"></td><td><div class="row"><button class="sm" data-ed="${esc(c.id)}">Edit questions and memo</button>${c.builtIn?"":`<button class="sm link" data-x="${esc(c.id)}">Remove</button>`}</div></td></tr>`).join("")}</tbody></table></div></div>
  <div class="card"><h3>Load courses</h3><p>Load the private course pack (<code>MRS_Course_Pack.json</code>) or a single course file. Answer keys are stored only in your Google Sheet. Courses marked <code>"badge": "SFR"</code> show the Surface Fire Responder badge on every page of that test.</p>
  <div class="row"><label class="btn" for="fi" style="cursor:pointer">Choose course file or pack…<input type="file" id="fi" accept=".json,application/json" style="display:none"></label><button id="tp">Copy course template</button></div><p class="err" id="e" role="alert"></p></div>
  <div class="card"><h3>Assessors</h3><p class="hint">Each assessor logs in with their own email address and can reset a forgotten password by email.${ME&&ME.admin?" New assessors receive an email with a code to set their own password.":""}</p><div id="asl"><p class="hint">Loading…</p></div>
@@ -568,6 +677,8 @@ async function aCourses(){
  loadA();
  if($("#aa"))$("#aa").onsubmit=async ev=>{ev.preventDefault();$("#ea").textContent="";try{await call("aAddAssessor",TOKEN,$("#an").value,$("#ae").value,$("#aad").checked);toast("Assessor added – an email with a set-up code has been sent");$("#an").value="";$("#ae").value="";$("#aad").checked=false;loadA()}catch(e){$("#ea").textContent=e.message}};
  $("#bk").onclick=()=>go("aDash",{assessor:true});
+ $("#nc").onclick=()=>go("aEdit",{assessor:true});
+ $$("[data-ed]").forEach(b=>b.onclick=()=>go("aEdit",{assessor:true,cid:b.dataset.ed}));
  $$("[data-p]").forEach(i=>i.onchange=async()=>{try{await call("aSetPass",TOKEN,i.dataset.p,+i.value);toast("Pass mark saved")}catch(e){toast(e.message)}});
  $$("[data-x]").forEach(b=>b.onclick=()=>ask("Remove this course from the library?",async()=>{try{await call("aRemoveCourse",TOKEN,b.dataset.x);aCourses()}catch(e){toast(e.message)}},"Remove"));
  $("#tp").onclick=async()=>{try{copy(await call("aTemplate",TOKEN),"Template copied")}catch(e){toast(e.message)}};

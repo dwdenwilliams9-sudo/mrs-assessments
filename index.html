@@ -223,7 +223,11 @@ const IMG={MRS:"assets/mrs-badge.png",SFR:"assets/sfr-badge.png"};
 const APPURL=location.origin+location.pathname.replace(/index\.html$/,"");
 /* QR code as inline SVG (needs the qrcode-generator library; without it only the link is shown) */
 function qr(text){try{if(typeof qrcode!=="function")return "";const q=qrcode(0,"M");q.addData(text);q.make();const n=q.getModuleCount();let d="";for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+=`M${c} ${r}h1v1h-1z`;return `<svg viewBox="-2 -2 ${n+4} ${n+4}" width="92" height="92" role="img" aria-label="QR code"><rect x="-2" y="-2" width="${n+4}" height="${n+4}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`}catch(e){return ""}}
-const API=(window.MRS_CONFIG&&window.MRS_CONFIG.apiUrl||"").trim();
+let API=(window.MRS_CONFIG&&window.MRS_CONFIG.apiUrl||"").trim();
+/* an installed app may hold an old copy of config.js: fetch the current one and repair itself */
+const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+(async()=>{try{const t=await (await fetch("config.js?v="+Date.now(),{cache:"no-store"})).text();const m=t.match(/apiUrl:\s*"([^"]*)"/);const u=m&&m[1].trim();
+ if(u&&u!==API){API=u;window.MRS_CONFIG={apiUrl:u};if(V.view==="home")home();else render()}}catch(e){}})();
 /* every request goes to the Google Apps Script web app (the Google Sheet). text/plain avoids a CORS pre-flight. */
 async function call(fn,...args){
  if(!API)throw new Error("The app is not connected to its Google Sheet yet (config.js).");
@@ -252,6 +256,7 @@ const FLAME='<svg class="fl" viewBox="0 0 200 200" aria-hidden="true"><path fill
 
 /* ---------- state ---------- */
 let instEv=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();instEv=e;if(V.view==="home")home()});
+addEventListener("appinstalled",()=>{instEv=null;if(V.view==="home")home()});
 let ME=(()=>{try{return JSON.parse(ss("me")||"null")}catch(e){return null}})();
 let V={view:"home"},TOKEN=ss("tok"),D=null,timerH=null,pollH=null;
 function go(view,extra){V=Object.assign({view},extra||{});clearInterval(timerH);clearInterval(pollH);$("#ovl").innerHTML="";$("#pre").innerHTML="";render();window.scrollTo(0,0)}
@@ -275,8 +280,8 @@ function home(){
  $("#pre").innerHTML=`<section class="hero"><div class="in"><h1>Electronic written assessments</h1><p>Rescue Team Members write their course assessments here on any phone, tablet or computer. Results go straight to the assessor for instant marking.</p></div>${FLAME}</section>
  <div class="tiles"><button class="tile" id="hd"><span class="ic">${I.user}</span><span><h2>I am a delegate</h2><p>Log in with the login and PIN on your slip, register and write your test.</p></span></button>
  <button class="tile" id="ha"><span class="ic y">${I.clip}</span><span><h2>I am the assessor</h2><p>Create sessions, issue logins, mark tests with one button and print result sheets.</p></span></button></div>`;
- $("#app").innerHTML=`<div class="row" style="justify-content:center;margin-top:8px">${instEv?'<button id="inst">'+I.dl+' Install the MRS Tests app on this device</button>':""}</div>${API?"":'<p class="hint" style="text-align:center">Not yet connected to the Google Sheet – see README.</p>'}`;
- if($("#inst"))$("#inst").onclick=async()=>{instEv.prompt();try{await instEv.userChoice}catch(e){}instEv=null;home()};
+ $("#app").innerHTML=`<div class="row" style="justify-content:center;margin-top:8px">${instEv&&!standalone?'<button id="inst">'+I.dl+' Install the MRS Tests app on this device</button>':""}</div>${API?"":'<p class="hint" style="text-align:center">Not yet connected to the Google Sheet – see README.</p>'}`;
+ if($("#inst"))$("#inst").onclick=async()=>{const ev=instEv;instEv=null;if(!ev){home();return}try{ev.prompt();await ev.userChoice}catch(e){toast("Use your browser menu: Install app / Add to Home screen.")}home()};
  $("#hd").onclick=()=>go("dLogin");$("#ha").onclick=()=>go(TOKEN?"aDash":"aLogin",{assessor:!!TOKEN});
 }
 

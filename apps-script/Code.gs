@@ -45,7 +45,7 @@ function doGet() { return json({ ok: true, app: APP_TITLE, ready: !!prop('SHEET_
 function doPost(e) {
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const API = { dLogin, dRegister, dStart, dSave, dSubmit, aStatus, aSetPassword, aLogin, aChangePassword, aInfo, aSessions, aCreateSession, aSession, aMark, aCloseTest, aReset, aAddLogins, aToggleClose, aDeleteSession, aResult, aSaveFeedback, aCourses, aSetPass, aAddCourse, aRemoveCourse, aTemplate };
+    const API = { dLogin, dRegister, dStart, dSave, dSubmit, aStatus, aSetup, aLogin, aChangePassword, aRequestReset, aResetPassword, aMe, aAssessors, aAddAssessor, aRemoveAssessor, aInfo, aSessions, aCreateSession, aSession, aMark, aCloseTest, aReset, aAddLogins, aToggleClose, aDeleteSession, aResult, aSaveFeedback, aCourses, aSetPass, aAddCourse, aRemoveCourse, aTemplate };
     const fn = Object.prototype.hasOwnProperty.call(API, req.fn) ? API[req.fn] : null;
     if (!fn) throw new Error('Unknown request.');
     return json({ ok: true, data: fn.apply(null, Array.isArray(req.args) ? req.args : []) });
@@ -58,7 +58,6 @@ function doPost(e) {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('MRS Assessments')
     .addItem('Set up / repair the tabs', 'setup')
-    .addItem('Reset the assessor password', 'menuResetPassword')
     .addToUi();
 }
 
@@ -82,15 +81,6 @@ function setup() {
   return 'Set-up complete';
 }
 
-function menuResetPassword() {
-  const ui = SpreadsheetApp.getUi();
-  const r = ui.prompt('Reset the assessor password', 'Type the new password (at least 6 characters):', ui.ButtonSet.OK_CANCEL);
-  if (r.getSelectedButton() !== ui.Button.OK) return;
-  const pw = r.getResponseText();
-  if (pw.length < 6) { ui.alert('Use at least 6 characters.'); return; }
-  setProp('PW_HASH', hashPw(pw));
-  ui.alert('The assessor password has been changed.');
-}
 
 /* ===================== sheet helpers ===================== */
 function book() {
@@ -325,29 +315,112 @@ function dSubmit(login, pin, answers, auto) {
 }
 
 /* ===================== assessor API ===================== */
-function hashPw(pw) {
+/* ===================== assessor accounts ===================== */
+const APP_URL = 'https://dwdenwilliams9-sudo.github.io/mrs-assessments/';
+function hashPw(pw, email) {
   let salt = prop('PW_SALT'); if (!salt) { salt = Utilities.getUuid(); setProp('PW_SALT', salt); }
-  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + pw, Utilities.Charset.UTF_8));
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + (email ? email + '|' : '') + pw, Utilities.Charset.UTF_8));
 }
+function normEmail(e) { return String(e || '').trim().toLowerCase(); }
+function validEmail(e) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e); }
+function accounts() { try { return JSON.parse(prop('ASSESSORS') || '{}'); } catch (e) { return {}; } }
+function saveAccounts(a) { setProp('ASSESSORS', JSON.stringify(a)); }
+function maskEmail(e) { const p = e.split('@'); return p[0].slice(0, 2) + '•••@' + p[1]; }
 function auth(token) {
-  if (!token || !CacheService.getScriptCache().get('tok_' + token)) throw new Error('AUTH');
-  CacheService.getScriptCache().put('tok_' + token, '1', 21600);
+  const email = token && CacheService.getScriptCache().get('tok_' + token);
+  if (!email) throw new Error('AUTH');
+  const acc = accounts()[email];
+  if (!acc) throw new Error('AUTH');
+  CacheService.getScriptCache().put('tok_' + token, email, 21600);
+  return { email: email, name: acc.name, admin: !!acc.admin };
 }
-function newToken() { const t = Utilities.getUuid(); CacheService.getScriptCache().put('tok_' + t, '1', 21600); return t; }
-function aStatus() { return { needPassword: !prop('PW_HASH') }; }
-function aSetPassword(pw) {
+function adminOnly(token) { const u = auth(token); if (!u.admin) throw new Error('Only an administrator assessor can do this.'); return u; }
+function newToken(email) { const t = Utilities.getUuid(); CacheService.getScriptCache().put('tok_' + t, email, 21600); return t; }
+function session(email) { const a = accounts()[email]; return { token: newToken(email), name: a.name, email: email, admin: !!a.admin }; }
+/** needSetup: no assessor yet; legacy: a single password from the first version exists and must be linked to an email */
+function aStatus() { const n = Object.keys(accounts()).length; return { needSetup: n === 0 && !prop('PW_HASH'), legacy: n === 0 && !!prop('PW_HASH') }; }
+function aSetup(name, email, pw) {
   return withLock(function () {
-    if (prop('PW_HASH')) throw new Error('A password has already been set. Log in instead.');
-    if (String(pw || '').length < 6) throw new Error('Use at least 6 characters.');
-    setProp('PW_HASH', hashPw(pw)); return newToken();
+    const a = accounts(); email = normEmail(email); name = clean(name, 80);
+    if (Object.keys(a).length) throw new Error('An assessor account already exists. Log in instead.');
+    if (prop('PW_HASH')) {   // first version: confirm with the existing password
+      if (hashPw(String(pw || '')) !== prop('PW_HASH')) { Utilities.sleep(800); throw new Error('Incorrect password.'); }
+    } else if (String(pw || '').length < 6) throw new Error('Use at least 6 characters.');
+    if (!name) throw new Error('Enter your name.');
+    if (!validEmail(email)) throw new Error('Enter a valid email address.');
+    a[email] = { name: name, hash: hashPw(pw, email), admin: true, created: Date.now() };
+    saveAccounts(a); PropertiesService.getScriptProperties().deleteProperty('PW_HASH');
+    return session(email);
   });
 }
-function aLogin(pw) {
-  if (!prop('PW_HASH')) throw new Error('No assessor password has been set yet.');
-  if (hashPw(String(pw || '')) !== prop('PW_HASH')) { Utilities.sleep(800); throw new Error('Incorrect password.'); }
-  return newToken();
+function aLogin(email, pw) {
+  email = normEmail(email); const a = accounts()[email];
+  if (!a || !a.hash || a.hash !== hashPw(String(pw || ''), email)) { Utilities.sleep(800); throw new Error('Incorrect email address or password.'); }
+  return session(email);
 }
-function aChangePassword(token, pw) { auth(token); if (String(pw || '').length < 6) throw new Error('Use at least 6 characters.'); setProp('PW_HASH', hashPw(pw)); return true; }
+function aChangePassword(token, pw) {
+  const u = auth(token); if (String(pw || '').length < 6) throw new Error('Use at least 6 characters.');
+  return withLock(function () { const a = accounts(); a[u.email].hash = hashPw(pw, u.email); saveAccounts(a); return true; });
+}
+function sendCode(email, name, code, invite) {
+  const subject = invite ? 'MRS Assessments – set your assessor password' : 'MRS Assessments – password reset code';
+  const lead = invite ? 'You have been added as an assessor on the MRS electronic assessments app.' : 'A password reset was requested for your MRS Assessments assessor account.';
+  const plain = 'Dear ' + name + ',\n\n' + lead + '\n\nYour code is: ' + code + '\n\nOpen ' + APP_URL + ', choose "I am the assessor", then "Forgot password?" and enter this code with a new password. ' +
+    'The code expires in ' + (invite ? '7 days' : '30 minutes') + '.\n\nIf you did not expect this email, you can ignore it.\n\nMines Rescue Services South Africa';
+  const html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#16181b;max-width:560px">' +
+    '<div style="border-bottom:4px solid #c8102e;padding-bottom:8px;margin-bottom:16px"><span style="font-family:\'Arial Black\',Arial,sans-serif;font-weight:900;font-size:20px">Mines Rescue Services</span> ' +
+    '<span style="font-family:\'Great Vibes\',cursive;font-size:24px">South Africa</span></div>' +
+    '<p>Dear ' + name.replace(/[<>&]/g, '') + ',</p><p>' + lead + '</p><p>Your code is:</p>' +
+    '<p style="font-size:30px;font-weight:700;letter-spacing:6px;background:#fff4c2;border:2px solid #ffcd00;display:inline-block;padding:8px 18px;border-radius:8px">' + code + '</p>' +
+    '<p>Open <a href="' + APP_URL + '">' + APP_URL + '</a>, choose <b>I am the assessor</b>, then <b>Forgot password?</b>, and enter this code with a new password. The code expires in ' + (invite ? '7 days' : '30 minutes') + '.</p>' +
+    '<p style="color:#5b626b;font-size:13px">If you did not expect this email, you can ignore it.</p></div>';
+  MailApp.sendEmail({ to: email, subject: subject, body: plain, htmlBody: html, name: 'MRS Assessments' });
+}
+function issueCode(email, invite) {
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  CacheService.getScriptCache().put('rst_' + email, JSON.stringify({ h: hashPw(code, 'reset:' + email), n: 0 }), invite ? 21600 : 1800);
+  if (invite) setProp('INV_' + email, JSON.stringify({ h: hashPw(code, 'reset:' + email), until: Date.now() + 7 * 86400000 }));
+  sendCode(email, accounts()[email].name, code, invite);
+}
+/** Always answers the same way, so the screen never reveals whether an email address belongs to an assessor. */
+function aRequestReset(email) {
+  email = normEmail(email);
+  const a = accounts()[email], c = CacheService.getScriptCache();
+  if (a && !c.get('rstlim_' + email)) { c.put('rstlim_' + email, '1', 60); issueCode(email, false); }
+  return { sentTo: validEmail(email) ? maskEmail(email) : '' };
+}
+function aResetPassword(email, code, pw) {
+  email = normEmail(email); code = String(code || '').trim();
+  if (String(pw || '').length < 6) throw new Error('Use at least 6 characters for the new password.');
+  return withLock(function () {
+    const a = accounts(); const c = CacheService.getScriptCache();
+    let rec = null; try { rec = JSON.parse(c.get('rst_' + email) || 'null'); } catch (e) {}
+    let ok = !!(a[email] && rec && rec.n < 5 && rec.h === hashPw(code, 'reset:' + email));
+    if (!ok && a[email]) { try { const inv = JSON.parse(prop('INV_' + email) || 'null'); ok = !!(inv && inv.until > Date.now() && inv.h === hashPw(code, 'reset:' + email)); } catch (e) {} }
+    if (!ok) { if (rec) { rec.n++; c.put('rst_' + email, JSON.stringify(rec), 1800); } Utilities.sleep(800); throw new Error('The code is incorrect or has expired. Request a new code.'); }
+    a[email].hash = hashPw(pw, email); saveAccounts(a);
+    c.remove('rst_' + email); PropertiesService.getScriptProperties().deleteProperty('INV_' + email);
+    return session(email);
+  });
+}
+function aMe(token) { return auth(token); }
+function aAssessors(token) {
+  const u = auth(token), a = accounts();
+  return Object.keys(a).sort().map(function (e) { return { email: e, name: a[e].name, admin: !!a[e].admin, active: !!a[e].hash, me: e === u.email }; });
+}
+function aAddAssessor(token, name, email, admin) {
+  adminOnly(token); email = normEmail(email); name = clean(name, 80);
+  if (!name) throw new Error('Enter the assessor\'s name.');
+  if (!validEmail(email)) throw new Error('Enter a valid email address.');
+  withLock(function () { const a = accounts(); if (a[email]) throw new Error('This email address already has an assessor account.'); a[email] = { name: name, hash: '', admin: admin === true, created: Date.now() }; saveAccounts(a); });
+  issueCode(email, true);
+  return true;
+}
+function aRemoveAssessor(token, email) {
+  const u = adminOnly(token); email = normEmail(email);
+  if (email === u.email) throw new Error('You cannot remove your own account.');
+  return withLock(function () { const a = accounts(); delete a[email]; saveAccounts(a); PropertiesService.getScriptProperties().deleteProperty('INV_' + email); return true; });
+}
 
 function isClosed(s) { return s['Closed'] === 'Yes' || s['Closed'] === true; }
 function dateText(v) { return v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(v || ''); }
@@ -509,7 +582,10 @@ function aSetPass(token, cid, pct) {
 /** Load one course or a course pack (array). Existing courses are only replaced when replace === true (pass mark and time are kept). */
 function aAddCourse(token, text, replace) {
   auth(token);
-  let list; try { list = JSON.parse(text); } catch (e) { throw new Error('The file is not valid course JSON.'); }
+  return addCourses(text, replace);
+}
+function addCourses(text, replace) {
+  let list; try { list = typeof text === 'string' ? JSON.parse(text) : text; } catch (e) { throw new Error('The file is not valid course JSON.'); }
   if (!Array.isArray(list)) list = [list];
   list.forEach(function (c) { const m = validCourse(c); if (m) throw new Error((c && c.title ? c.title + ': ' : '') + m); });
   return withLock(function () {

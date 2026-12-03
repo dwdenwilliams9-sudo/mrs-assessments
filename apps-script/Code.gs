@@ -16,7 +16,8 @@ const HEAD = {
   Sessions: ['Session ID', 'Course ID', 'Course', 'Session name', 'Date', 'Venue', 'Assessor', 'Created', 'Closed'],
   Delegates: ['Login', 'PIN', 'Session ID', 'Name', 'Surname', 'Mine', 'Team', 'Cellphone', 'Email', 'POPIA consent at',
     'Started at', 'Submitted at', 'Auto submitted', 'Section scores', 'Total', 'Out of', 'Percent', 'Result', 'Marked at',
-    'Assessor feedback', 'Candidate comments', 'Answers (JSON)', 'Updated', 'Assigned name', 'Assigned surname', 'Mine group', 'Assigned cell', 'Device', 'Device set at']
+    'Assessor feedback', 'Candidate comments', 'Answers (JSON)', 'Updated', 'Assigned name', 'Assigned surname', 'Mine group', 'Assigned cell', 'Device', 'Device set at',
+    'Assessor result', 'Moderated marks (JSON)', 'Moderated decision', 'Moderated by', 'Moderated at', 'Moderation note']
 };
 /** Optional: the Google Sheet's ID (from its URL). Needed only when this script is NOT opened from the Sheet's Extensions menu. */
 const SHEET_ID_DEFAULT = '';
@@ -47,7 +48,7 @@ function doPost(e) {
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     DEV = clean(req.dev, 64);
-    const API = { dLogin, dRegister, dStart, dSave, dSubmit, aStatus, aSetup, aLogin, aChangePassword, aRequestReset, aResetPassword, aMe, aUpdateProfile, aAssessors, aAddAssessor, aRemoveAssessor, aInfo, aSessions, aCreateSession, aSession, aAssignNames, aMark, aCloseTest, aReset, aReleaseDevice, aAddLogins, aToggleClose, aDeleteSession, aResult, aSaveFeedback, aCourses, aGetCourse, aSaveCourse, aSetPass, aAddCourse, aRemoveCourse, aTemplate };
+    const API = { dLogin, dRegister, dStart, dSave, dSubmit, aStatus, aSetup, aLogin, aChangePassword, aRequestReset, aResetPassword, aMe, aUpdateProfile, aAssessors, aAddAssessor, aRemoveAssessor, aInfo, aSessions, aCreateSession, aSession, aAssignNames, aMark, aCloseTest, aReset, aReleaseDevice, aAddLogins, aToggleClose, aDeleteSession, aResult, aModerate, aUndoModeration, aSetRole, aSaveFeedback, aCourses, aGetCourse, aSaveCourse, aSetPass, aAddCourse, aRemoveCourse, aTemplate };
     const fn = Object.prototype.hasOwnProperty.call(API, req.fn) ? API[req.fn] : null;
     if (!fn) throw new Error('Unknown request.');
     return json({ ok: true, data: fn.apply(null, Array.isArray(req.args) ? req.args : []) });
@@ -375,11 +376,12 @@ function auth(token) {
   const acc = accounts()[email];
   if (!acc) throw new Error('AUTH');
   CacheService.getScriptCache().put('tok_' + token, email, 21600);
-  return { email: email, name: acc.name, admin: !!acc.admin };
+  return { email: email, name: acc.name, admin: !!acc.admin, moderator: acc.role === 'moderator' };
 }
+function moderatorOnly(token) { const u = auth(token); if (!u.moderator) throw new Error('Only a moderator can do this.'); return u; }
 function adminOnly(token) { const u = auth(token); if (!u.admin) throw new Error('Only an administrator assessor can do this.'); return u; }
 function newToken(email) { const t = Utilities.getUuid(); CacheService.getScriptCache().put('tok_' + t, email, 21600); return t; }
-function session(email) { const a = accounts()[email]; return { token: newToken(email), name: a.name, email: email, admin: !!a.admin }; }
+function session(email) { const a = accounts()[email]; return { token: newToken(email), name: a.name, email: email, admin: !!a.admin, moderator: a.role === 'moderator' }; }
 /** needSetup: no assessor yet; legacy: a single password from the first version exists and must be linked to an email */
 function aStatus() { const n = Object.keys(accounts()).length; return { needSetup: n === 0 && !prop('PW_HASH'), legacy: n === 0 && !!prop('PW_HASH') }; }
 function aSetup(name, email, pw) {
@@ -424,20 +426,20 @@ function aUpdateProfile(token, name, email, currentPw) {
       CacheService.getScriptCache().put('tok_' + token, email, 21600);
     }
     a[email].name = name; saveAccounts(a);
-    return { name: name, email: email, admin: !!a[email].admin };
+    return { name: name, email: email, admin: !!a[email].admin, moderator: a[email].role === 'moderator' };
   });
 }
 function sendCode(email, name, code, invite) {
   const subject = invite ? 'MRS Assessments – set your assessor password' : 'MRS Assessments – password reset code';
-  const lead = invite ? 'You have been added as an assessor on the MRS electronic assessments app.' : 'A password reset was requested for your MRS Assessments assessor account.';
-  const plain = 'Dear ' + name + ',\n\n' + lead + '\n\nYour code is: ' + code + '\n\nOpen ' + APP_URL + ', choose "I am the assessor", then "Forgot password?" and enter this code with a new password. ' +
+  const lead = invite ? 'You have been added as an assessor / moderator on the MRS electronic assessments app.' : 'A password reset was requested for your MRS Assessments assessor account.';
+  const plain = 'Dear ' + name + ',\n\n' + lead + '\n\nYour code is: ' + code + '\n\nOpen ' + APP_URL + ', choose "I am an assessor / moderator", then "Forgot password?" and enter this code with a new password. ' +
     'The code expires in ' + (invite ? '7 days' : '30 minutes') + '.\n\nIf you did not expect this email, you can ignore it.\n\nMines Rescue Services South Africa';
   const html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#16181b;max-width:560px">' +
     '<div style="border-bottom:4px solid #c8102e;padding-bottom:8px;margin-bottom:16px"><span style="font-family:\'Arial Black\',Arial,sans-serif;font-weight:900;font-size:20px">Mines Rescue Services</span> ' +
     '<span style="font-family:\'Great Vibes\',cursive;font-size:24px">South Africa</span></div>' +
     '<p>Dear ' + name.replace(/[<>&]/g, '') + ',</p><p>' + lead + '</p><p>Your code is:</p>' +
     '<p style="font-size:30px;font-weight:700;letter-spacing:6px;background:#fff4c2;border:2px solid #ffcd00;display:inline-block;padding:8px 18px;border-radius:8px">' + code + '</p>' +
-    '<p>Open <a href="' + APP_URL + '">' + APP_URL + '</a>, choose <b>I am the assessor</b>, then <b>Forgot password?</b>, and enter this code with a new password. The code expires in ' + (invite ? '7 days' : '30 minutes') + '.</p>' +
+    '<p>Open <a href="' + APP_URL + '">' + APP_URL + '</a>, choose <b>I am an assessor / moderator</b>, then <b>Forgot password?</b>, and enter this code with a new password. The code expires in ' + (invite ? '7 days' : '30 minutes') + '.</p>' +
     '<p style="color:#5b626b;font-size:13px">If you did not expect this email, you can ignore it.</p></div>';
   MailApp.sendEmail({ to: email, subject: subject, body: plain, htmlBody: html, name: 'MRS Assessments' });
 }
@@ -471,15 +473,20 @@ function aResetPassword(email, code, pw) {
 function aMe(token) { return auth(token); }
 function aAssessors(token) {
   const u = auth(token), a = accounts();
-  return Object.keys(a).sort().map(function (e) { return { email: e, name: a[e].name, admin: !!a[e].admin, active: !!a[e].hash, me: e === u.email }; });
+  return Object.keys(a).sort().map(function (e) { return { email: e, name: a[e].name, admin: !!a[e].admin, moderator: a[e].role === 'moderator', active: !!a[e].hash, me: e === u.email }; });
 }
-function aAddAssessor(token, name, email, admin) {
+function aAddAssessor(token, name, email, admin, role) {
   adminOnly(token); email = normEmail(email); name = clean(name, 80);
   if (!name) throw new Error('Enter the assessor\'s name.');
   if (!validEmail(email)) throw new Error('Enter a valid email address.');
-  withLock(function () { const a = accounts(); if (a[email]) throw new Error('This email address already has an assessor account.'); a[email] = { name: name, hash: '', admin: admin === true, created: Date.now() }; saveAccounts(a); });
+  withLock(function () { const a = accounts(); if (a[email]) throw new Error('This email address already has an assessor account.'); a[email] = { name: name, hash: '', admin: admin === true, role: role === 'moderator' ? 'moderator' : 'assessor', created: Date.now() }; saveAccounts(a); });
   issueCode(email, true);
   return true;
+}
+/** Administrators switch an account between assessor and moderator (their own included). */
+function aSetRole(token, email, role) {
+  adminOnly(token); email = normEmail(email);
+  return withLock(function () { const a = accounts(); if (!a[email]) throw new Error('Account not found.'); a[email].role = role === 'moderator' ? 'moderator' : 'assessor'; saveAccounts(a); return true; });
 }
 function aRemoveAssessor(token, email) {
   const u = adminOnly(token); email = normEmail(email);
@@ -552,7 +559,7 @@ function aSession(token, sid) {
   const s = findRow(SH.SES, sid); if (!s) throw new Error('This session no longer exists.');
   const c = getCourse(String(s['Course ID']));
   const ds = rows(SH.DEL).filter(function (d) { return String(d['Session ID']) === String(sid); }).map(function (d) {
-    return { login: String(d['Login']), pin: String(d['PIN']), aname: String(d['Assigned name'] || ''), asurname: String(d['Assigned surname'] || ''), acell: String(d['Assigned cell'] || ''), device: !!String(d['Device'] || ''), name: String(d['Name']), surname: String(d['Surname']), mine: String(d['Mine']), group: String(d['Mine group'] || ''), team: String(d['Team']),
+    return { login: String(d['Login']), pin: String(d['PIN']), aname: String(d['Assigned name'] || ''), asurname: String(d['Assigned surname'] || ''), acell: String(d['Assigned cell'] || ''), device: !!String(d['Device'] || ''), moderated: !!ms(d['Moderated at']), name: String(d['Name']), surname: String(d['Surname']), mine: String(d['Mine']), group: String(d['Mine group'] || ''), team: String(d['Team']),
       cell: String(d['Cellphone']), email: String(d['Email']), status: statusOf(d), startedAt: ms(d['Started at']), submittedAt: ms(d['Submitted at']),
       total: d['Total'] === '' ? null : Number(d['Total']), max: Number(d['Out of']) || null, pct: d['Percent'] === '' ? null : Number(d['Percent']) };
   });
@@ -602,13 +609,15 @@ function aCloseTest(token, login) {
   });
 }
 function aReset(token, login) {
-  auth(token);
+  const u = auth(token);
   return withLock(function () {
     const d = findRow(SH.DEL, login); if (!d) throw new Error('Login not found.');
+    if (ms(d['Moderated at']) && !u.moderator) throw new Error('This result has been moderated. Only a moderator can reset it.');
     const from = HEAD.Delegates.indexOf('Name'), to = HEAD.Delegates.indexOf('Updated');
     writeFields(SH.DEL, d._row, 'Name', new Array(to - from + 1).fill(''));
     writeFields(SH.DEL, d._row, 'Mine group', ['']);
     ensureHeaders(SH.DEL); writeFields(SH.DEL, d._row, 'Device', ['', '']);
+    writeFields(SH.DEL, d._row, 'Assessor result', ['', '', '', '', '', '']);
     return true;
   });
 }
@@ -640,11 +649,29 @@ function aDeleteSession(token, sid) {
     return true;
   });
 }
+function modMarks(d) { try { return JSON.parse(d['Moderated marks (JSON)'] || '{}') || {}; } catch (e) { return {}; } }
+/** Marks with a moderator's changed question marks applied. decision: '' = follow the marks, 'C' = competent, 'NYC' = not yet competent. */
+function applyModeration(c, r, mm, decision) {
+  const out = { secs: [], items: [], total: 0, max: r.max, pass: r.pass };
+  c.sections.forEach(function (sec, si) {
+    let sc = 0; const its = r.items[si].map(function (x, i) {
+      const o = (mm[sec.id] || {})[i];
+      const got = o === undefined || o === null || o === '' ? x.got : Math.max(0, Math.min(x.mx, round1(Number(o))));
+      sc += got; return { got: got, mx: x.mx, auto: x.got, changed: got !== x.got };
+    });
+    sc = round1(sc); out.secs.push({ id: sec.id, score: sc, max: r.secs[si].max }); out.items.push(its); out.total = round1(out.total + sc);
+  });
+  out.pct = out.max ? Math.round(out.total / out.max * 1000) / 10 : 0;
+  out.competent = decision === 'C' ? true : decision === 'NYC' ? false : out.pct >= c.passPct;
+  return out;
+}
 function aResult(token, login) {
-  auth(token);
+  const u = auth(token);
   const d = findRow(SH.DEL, login); if (!d) throw new Error('Login not found.');
   const s = findRow(SH.SES, String(d['Session ID'])); const c = getCourse(String(s['Course ID']));
-  const L = String(d['Login']).toUpperCase(), ans = cleanAnswers(c, L, storedAnswers(d)), r = markAnswers(c, L, ans);
+  const L = String(d['Login']).toUpperCase(), ans = cleanAnswers(c, L, storedAnswers(d)), r0 = markAnswers(c, L, ans);
+  const moderated = !!ms(d['Moderated at']), decision = String(d['Moderated decision'] || '');
+  const r = moderated ? applyModeration(c, r0, modMarks(d), decision) : r0;
   const secs = c.sections.map(function (sec, si) {
     const m = sec.bank && sec.bank.length ? codeMap(L, c, sec) : null, txt = {};
     (sec.bank || []).forEach(function (b) { txt[b.id] = b.t; });
@@ -655,7 +682,7 @@ function aResult(token, login) {
         given = (a || []).filter(Boolean).map(function (code) { const id = m.byCode[code]; return { c: code, t: txt[id], ok: it.key.indexOf(id) >= 0 }; });
         memo = (it.key.length > (it.slots || 1) ? 'Any ' + it.slots + ' of: ' : '') + it.key.map(function (k) { return txt[k]; }).join('; ');
       }
-      return { n: String(it.n), q: it.q, given: given, memo: memo, got: r.items[si][i].got, mx: r.items[si][i].mx };
+      return { n: String(it.n), q: it.q, given: given, memo: memo, got: r.items[si][i].got, mx: r.items[si][i].mx, auto: r0.items[si][i].got };
     }) };
   });
   return {
@@ -664,8 +691,57 @@ function aResult(token, login) {
     feedback: String(d['Assessor feedback']), comments: String(d['Candidate comments']),
     session: { id: String(s['Session ID']), name: String(s['Session name']), date: dateText(s['Date']), venue: String(s['Venue']), assessor: String(s['Assessor']) },
     course: { title: c.title, assessment: c.assessment || 'Written assessment', badge: c.badge },
-    total: r.total, max: r.max, pct: r.pct, pass: r.pass, competent: r.competent, marked: !!d['Result'], sections: secs
+    total: r.total, max: r.max, pct: r.pct, pass: r.pass, competent: r.competent, marked: !!d['Result'], sections: secs,
+    canModerate: u.moderator,
+    moderation: moderated ? { by: String(d['Moderated by']), at: ms(d['Moderated at']), note: String(d['Moderation note']), decision: decision, assessorResult: String(d['Assessor result']),
+      auto: { total: r0.total, pct: r0.pct, competent: r0.competent } } : null
   };
+}
+/**
+ * Moderator overrides the assessor's result. marks: { sectionId: { questionIndex: mark } } (only changed questions),
+ * decision: '' (follow the marks) | 'C' | 'NYC'. The assessor's original result is kept in 'Assessor result'.
+ */
+function aModerate(token, login, marks, decision, note) {
+  const u = moderatorOnly(token);
+  note = clean(note, 2000); decision = decision === 'C' || decision === 'NYC' ? decision : '';
+  if (!note) throw new Error('Give a reason for the moderation (it prints on the result sheet).');
+  return withLock(function () {
+    const d = findRow(SH.DEL, login); if (!d) throw new Error('Login not found.');
+    if (!d['Result']) throw new Error('Mark this test first, then moderate it.');
+    const s = findRow(SH.SES, String(d['Session ID'])); const c = getCourse(String(s['Course ID']));
+    const L = String(d['Login']).toUpperCase(), r0 = markAnswers(c, L, cleanAnswers(c, L, storedAnswers(d)));
+    const mm = {};
+    c.sections.forEach(function (sec, si) {
+      const m = (marks || {})[sec.id] || {};
+      Object.keys(m).forEach(function (k) {
+        const i = Number(k), x = r0.items[si][i]; if (!x) return;
+        const v = Number(m[k]); if (m[k] === '' || m[k] === null || isNaN(v)) return;
+        if (v < 0 || v > x.mx) throw new Error('Question ' + sec.items[i].n + ' (' + sec.title + '): the mark must be between 0 and ' + x.mx + '.');
+        if (round1(v) !== x.got) { mm[sec.id] = mm[sec.id] || {}; mm[sec.id][i] = round1(v); }
+      });
+    });
+    const r = applyModeration(c, r0, mm, decision);
+    ensureHeaders(SH.DEL);
+    const orig = ms(d['Moderated at']) ? String(d['Assessor result']) : d['Total'] + '/' + d['Out of'] + ' (' + d['Percent'] + '%) ' + d['Result'];
+    writeFields(SH.DEL, d._row, 'Section scores', [r.secs.map(function (x) { return x.id + ' ' + x.score + '/' + x.max; }).join(' · '),
+      r.total, r.max, r.pct, r.competent ? 'Competent' : 'Not yet competent', d['Marked at'] || new Date()]);
+    writeFields(SH.DEL, d._row, 'Assessor result', [orig, JSON.stringify(mm), decision, u.name, new Date(), note]);
+    return { total: r.total, max: r.max, pct: r.pct, competent: r.competent };
+  });
+}
+/** Moderator removes the moderation: the assessor's original marks and result are restored. */
+function aUndoModeration(token, login) {
+  moderatorOnly(token);
+  return withLock(function () {
+    const d = findRow(SH.DEL, login); if (!d) throw new Error('Login not found.');
+    if (!ms(d['Moderated at'])) return true;
+    const s = findRow(SH.SES, String(d['Session ID'])); const c = getCourse(String(s['Course ID']));
+    const L = String(d['Login']).toUpperCase(), r = markAnswers(c, L, cleanAnswers(c, L, storedAnswers(d)));
+    writeFields(SH.DEL, d._row, 'Section scores', [r.secs.map(function (x) { return x.id + ' ' + x.score + '/' + x.max; }).join(' · '),
+      r.total, r.max, r.pct, r.competent ? 'Competent' : 'Not yet competent', d['Marked at'] || new Date()]);
+    writeFields(SH.DEL, d._row, 'Assessor result', ['', '', '', '', '', '']);
+    return true;
+  });
 }
 function aSaveFeedback(token, login, fb, cm) {
   auth(token);

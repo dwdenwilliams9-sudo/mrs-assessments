@@ -439,13 +439,28 @@ async function aLogin(){
  <label class="f" for="em">Email address</label><input type="email" id="em" autocomplete="username" value="${esc(ls("aemail")||"")}">
  <label class="f" for="p">${mode==="legacy"?"Current password":"Password"}</label><input type="password" id="p" autocomplete="${mode==="setup"?"new-password":"current-password"}">${mode==="setup"?'<label class="f" for="p2">Repeat password</label><input type="password" id="p2" autocomplete="new-password">':""}
  <p class="err" id="e" role="alert"></p><button class="pri big wide">${mode==="login"?"Log in":"Save and continue"}</button></form>
- <div class="row between" style="margin-top:12px"><button class="link" id="bk">Back</button>${mode==="login"?'<button class="link" id="fp">Forgot password?</button>':""}</div></div>`;
- $("#bk").onclick=()=>go("home");if($("#fp"))$("#fp").onclick=()=>aForgot($("#em").value);
+ <div class="row between" style="margin-top:12px"><button class="link" id="bk">Back</button>${mode==="login"?'<span class="row" style="gap:14px"><button class="link" id="cpw">Change password</button><button class="link" id="fp">Forgot password?</button></span>':""}</div></div>`;
+ $("#bk").onclick=()=>go("home");if($("#fp"))$("#fp").onclick=()=>aForgot($("#em").value);if($("#cpw"))$("#cpw").onclick=()=>aChangeFromLogin($("#em").value);
  ($("#nm")||$("#em")).focus();
  $("#f").onsubmit=async ev=>{ev.preventDefault();$("#e").textContent="";const p=$("#p").value,em=$("#em").value.trim();
   try{let r;if(mode==="login")r=await call("aLogin",em,p);
    else{if(mode==="setup"){if(p.length<6)throw new Error("Use at least 6 characters.");if(p!==$("#p2").value)throw new Error("The passwords do not match.")}r=await call("aSetup",$("#nm").value,em,p)}
    ls("aemail",em);startSession(r)}catch(e){$("#e").textContent=e.message}};
+}
+/* change password from the login screen: email + current password + new password */
+function aChangeFromLogin(prefill){
+ header("MRS","Change password");
+ $("#app").innerHTML=`<div class="card narrow" style="max-width:500px"><h2>Change your password</h2><p class="hint">Enter your email address and current password, then choose a new password (at least 6 characters).</p>
+ <form id="f" novalidate><label class="f" for="em">Email address</label><input type="email" id="em" autocomplete="username" value="${esc(prefill||ls("aemail")||"")}">
+ <label class="f" for="w0">Current password</label><input type="password" id="w0" autocomplete="current-password">
+ <label class="f" for="w1">New password</label><input type="password" id="w1" autocomplete="new-password">
+ <label class="f" for="w2">Repeat new password</label><input type="password" id="w2" autocomplete="new-password">
+ <p class="err" id="e" role="alert"></p><p class="hint" id="ok" style="color:var(--ok,#1a7f37);font-weight:600"></p><button class="pri big wide">Change password</button></form>
+ <div class="row between" style="margin-top:12px"><button class="link" id="bk">Back to login</button><button class="link" id="fp">Forgot password?</button></div></div>`;
+ $("#bk").onclick=()=>aLogin();$("#fp").onclick=()=>aForgot($("#em").value);
+ $("#f").onsubmit=async ev=>{ev.preventDefault();$("#e").textContent="";$("#ok").textContent="";const em=$("#em").value.trim(),w0=$("#w0").value,n=$("#w1").value;
+  if(n.length<6){$("#e").textContent="Use at least 6 characters.";return}if(n!==$("#w2").value){$("#e").textContent="The new passwords do not match.";return}if(n===w0){$("#e").textContent="The new password is the same as the current one.";return}
+  try{const r=await call("aLogin",em,w0);await call("aChangePassword",r.token,w0,n);ls("aemail",em);$("#w0").value=$("#w1").value=$("#w2").value="";$("#ok").textContent="Password changed. Log in with your new password."}catch(e){$("#e").textContent=e.message}};
 }
 function aProfile(){
  header("MRS","My profile",AW());

@@ -1,6 +1,6 @@
 /* MRS Assessments – offline shell. Pages and settings are always fetched fresh when online (network first);
    badges and icons are cached. Test answers and results are never cached here – they go to the Google Sheet. */
-const CACHE = 'mrs-tests-v5';
+const CACHE = 'mrs-tests-v6';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'assets/mrs-badge.png', 'assets/sfr-badge.png', 'assets/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
